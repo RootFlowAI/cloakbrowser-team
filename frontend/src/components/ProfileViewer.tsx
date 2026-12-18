@@ -7,10 +7,10 @@ import { ProfileFilesButton, useProfileFiles } from "./ProfileFiles";
 
 interface ProfileViewerProps {
   profileId: string;
-  cdpUrl: string | null;
-  clipboardSync: boolean;
+  cdpUrl?: string | null;
+  clipboardSync?: boolean;
   profileName: string;
-  onClipboardSyncChange: (enabled: boolean) => Promise<void>;
+  onClipboardSyncChange?: (enabled: boolean) => Promise<void>;
   onDisconnect: () => void;
 }
 
@@ -19,8 +19,8 @@ const XK_v = 0x0076;
 
 export function ProfileViewer({
   profileId,
-  cdpUrl,
-  clipboardSync: initialClipboardSync,
+  cdpUrl = null,
+  clipboardSync: initialClipboardSync = false,
   profileName,
   onClipboardSyncChange,
   onDisconnect,
@@ -36,7 +36,8 @@ export function ProfileViewer({
   const [clipboardSync, setClipboardSync] = useState(initialClipboardSync);
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
-  const files = useProfileFiles(profileId);
+  const canManage = Boolean(onClipboardSyncChange);
+  const files = useProfileFiles(profileId, canManage);
 
   // A drop onto the canvas is caught HERE, in the Manager's own page — the VNC protocol
   // carries no files. The bytes go up over HTTP and land in this profile's file store.
@@ -44,6 +45,7 @@ export function ProfileViewer({
   const onDragEnter = (e: React.DragEvent) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
+    if (!canManage) return;
     dragDepth.current += 1;
     setDragging(true);
   };
@@ -59,6 +61,7 @@ export function ProfileViewer({
   const onDrop = async (e: React.DragEvent) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
+    if (!canManage) return;
     dragDepth.current = 0;
     setDragging(false);
     // Every dropped file, not just the first: silently keeping one and discarding the rest
@@ -85,6 +88,7 @@ export function ProfileViewer({
 
         rfb = new RFB(containerRef.current!, wsUrl, {
           wsProtocols: ["binary"],
+          shared: true,
         });
         rfbRef.current = rfb;
 
@@ -246,6 +250,7 @@ export function ProfileViewer({
   }, [profileId, clipboardSync, connected]);
 
   const toggleClipboardSync = async () => {
+    if (!onClipboardSyncChange) return;
     const previous = clipboardSync;
     const next = !previous;
     setClipboardSync(next);
@@ -306,33 +311,37 @@ export function ProfileViewer({
         <div className="flex items-center gap-2">
           <span className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-400" : "bg-yellow-400 animate-pulse"}`} />
           <span className="text-xs text-gray-400">
-            {connected ? "Connected" : "Connecting..."}
+            {connected ? "已连接" : "连接中…"}
           </span>
         </div>
         <div className="flex items-center gap-1">
-          <CdpEndpointButton cdpUrl={cdpUrl} />
-          <ProfileFilesButton
-            profileId={profileId}
-            profileName={profileName}
-            files={files.files}
-            uploading={files.uploading}
-            error={files.error}
-            onUpload={files.uploadFiles}
-            onRemove={files.remove}
-            onRefresh={files.refresh}
-            onClearError={files.clearError}
-          />
-          <button
-            onClick={toggleClipboardSync}
-            className={`p-1 ${clipboardSync ? "text-accent" : "text-gray-500 hover:text-gray-300"}`}
-            title={clipboardSync ? "Disable clipboard sync" : "Enable clipboard sync"}
-          >
-            <ClipboardCopy className="h-3.5 w-3.5" />
-          </button>
+          {canManage && (
+            <>
+              <CdpEndpointButton cdpUrl={cdpUrl} />
+              <ProfileFilesButton
+                profileId={profileId}
+                profileName={profileName}
+                files={files.files}
+                uploading={files.uploading}
+                error={files.error}
+                onUpload={files.uploadFiles}
+                onRemove={files.remove}
+                onRefresh={files.refresh}
+                onClearError={files.clearError}
+              />
+              <button
+                onClick={toggleClipboardSync}
+                className={`p-1 ${clipboardSync ? "text-accent" : "text-gray-500 hover:text-gray-300"}`}
+                title={clipboardSync ? "Disable clipboard sync" : "Enable clipboard sync"}
+              >
+                <ClipboardCopy className="h-3.5 w-3.5" />
+              </button>
+            </>
+          )}
           <button
             onClick={toggleFullscreen}
             className="text-gray-500 hover:text-gray-300 p-1"
-            title={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+            title={fullscreen ? "退出全屏" : "全屏"}
           >
             {fullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           </button>

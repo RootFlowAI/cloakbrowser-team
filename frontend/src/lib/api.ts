@@ -2,6 +2,7 @@
  * API client for CloakBrowser Manager backend.
  */
 
+export type Role = "admin" | "user";
 export type HostOS = "windows" | "macos" | "linux";
 export type RuntimeMode = "native" | "docker";
 export type ViewerMode = "native-window" | "vnc";
@@ -19,9 +20,15 @@ export interface ProfileFile {
   container_path: string;
 }
 
-export interface Profile {
+export interface SharedProfile {
   id: string;
   name: string;
+  status: "running" | "stopped";
+  viewer_mode: ViewerMode;
+  viewer_count: number;
+}
+
+export interface Profile extends SharedProfile {
   fingerprint_seed: number;
   proxy: string | null;
   timezone: string | null;
@@ -49,9 +56,7 @@ export interface Profile {
   updated_at: string;
   sort_order: number;
   tags: { tag: string; color: string | null }[];
-  status: "running" | "stopped";
   runtime_mode: RuntimeMode;
-  viewer_mode: ViewerMode;
   vnc_ws_port: number | null;
   cdp_url: string | null;
   // Set when the last launch closed on a license denial (out of seats / bad
@@ -198,10 +203,10 @@ async function request<T>(
 
 export const api = {
   authStatus: () =>
-    request<{ auth_required: boolean; authenticated: boolean }>("/api/auth/status"),
+    request<{ auth_required: boolean; authenticated: boolean; role: Role | null }>("/api/auth/status"),
 
   login: (token: string) =>
-    request<{ ok: boolean }>("/api/auth/login", {
+    request<{ ok: boolean; role: Role }>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ token }),
     }),
@@ -210,6 +215,9 @@ export const api = {
     request<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
 
   listProfiles: () => request<Profile[]>("/api/profiles"),
+  listSharedProfiles: () => request<SharedProfile[]>("/api/profiles"),
+  openSharedProfile: (id: string) =>
+    request<{ profile_id: string; status: "running" }>(`/api/profiles/${id}/launch`, { method: "POST" }),
 
   reorderProfiles: (ids: string[]) =>
     request<{ ok: boolean }>("/api/profiles/reorder", {

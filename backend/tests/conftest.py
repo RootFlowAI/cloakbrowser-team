@@ -84,7 +84,9 @@ def app_client(tmp_db: Path, monkeypatch: pytest.MonkeyPatch):
 
     from starlette.testclient import TestClient
 
-    with TestClient(main.app) as client:
+    monkeypatch.setattr(main, "ADMIN_TOKEN", "test-admin")
+    monkeypatch.setattr(main, "USER_TOKEN", "test-user")
+    with TestClient(main.app, headers={"Authorization": "Bearer test-admin"}) as client:
         yield client
 
 

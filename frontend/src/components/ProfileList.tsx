@@ -1,4 +1,4 @@
-import { Plus, Search, Monitor } from "lucide-react";
+import { Plus, Search, Monitor, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   DndContext,
@@ -100,6 +100,11 @@ function SortableProfileRow({ profile, selected, draggable, onSelect }: RowProps
       <div className="flex items-center gap-2">
         <StatusIndicator status={profile.status} />
         <span className="text-sm font-medium truncate">{profile.name}</span>
+        {profile.status === "running" && (
+          <span className="ml-auto flex items-center gap-1 text-xs text-gray-400" title="在线连接">
+            <Users className="size-3" /> {profile.viewer_count}
+          </span>
+        )}
       </div>
       {(profile.tags.length > 0 || profile.notes) && (
         <div className="mt-1 ml-4 flex min-w-0 items-center gap-1.5">

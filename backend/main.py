@@ -13,6 +13,7 @@ import logging
 import mimetypes
 import os
 import re
+import secrets
 import signal
 import struct
 import zlib
@@ -20,8 +21,8 @@ import shutil
 import time
 import webbrowser
 from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 from logging.handlers import RotatingFileHandler
-from http.cookies import SimpleCookie
 from pathlib import Path
 from urllib.parse import unquote_to_bytes, urlparse
 
@@ -29,15 +30,14 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-import starlette.requests
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.requests import ClientDisconnect
+from starlette.requests import ClientDisconnect, HTTPConnection
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from .env_file import load_env_file
 
 # Populate os.environ from the manager-root .env before anything reads it
-# (database.resolve_runtime, AUTH_TOKEN, the license config below).
+# (database.resolve_runtime, credentials, the license config below).
 load_env_file()
 
 from . import artifacts
@@ -68,6 +68,8 @@ from .models import (
     RuntimeConfigResponse,
     SettingsResponse,
     SettingsUpdate,
+    SharedLaunch,
+    SharedProfile,
     StatusResponse,
     TagResponse,
     UpdateCheckResponse,
@@ -113,11 +115,21 @@ diagnostics.capture_stream_state()
 diagnostics.install_crash_hooks(logger)
 diagnostics.install_stderr_tee()
 
-# Optional authentication via AUTH_TOKEN env var.
-# If not set, all routes are open (local dev). If set, all /api/* routes
-# (except /api/auth/status, /api/auth/login and /api/health) require Bearer
-# token or cookie.
-AUTH_TOKEN: str | None = os.environ.get("AUTH_TOKEN") or None
+# Read once. Child browser and VNC processes must not inherit Manager credentials.
+_LEGACY_TOKEN = os.environ.pop("AUTH_TOKEN", "")
+ADMIN_TOKEN = os.environ.pop("ADMIN_TOKEN", _LEGACY_TOKEN)
+USER_TOKEN = os.environ.pop("USER_TOKEN", "")
+_SESSION_TTL = 86400
+
+
+@dataclass
+class LoginSession:
+    role: str
+    expires: float
+    revoked: asyncio.Event = field(default_factory=asyncio.Event)
+
+
+_sessions: dict[str, LoginSession] = {}
 DEFAULT_SIDEBAR_WIDTH = "16rem"
 _SIDEBAR_WIDTH_RE = re.compile(r"^\d+(?:\.\d+)?(?:px|rem|em|vw)$")
 
@@ -140,43 +152,69 @@ RELEASE_CHANNEL: str | None = _resolve_setting(
     "CLOAKBROWSER_RELEASE_CHANNEL", "release_channel"
 )
 
-# Paths that bypass authentication even when AUTH_TOKEN is set
 _AUTH_EXEMPT = frozenset({"/api/auth/status", "/api/auth/login", "/api/health"})
 
 
-def _check_auth(scope: Scope) -> bool:
-    """Check if the request has a valid auth token (header or cookie)."""
-    if AUTH_TOKEN is None:
-        return True
+def _token_role(token: str) -> str | None:
+    if not token:
+        return None
+    if hmac.compare_digest(token.encode(), ADMIN_TOKEN.encode()):
+        return "admin"
+    if hmac.compare_digest(token.encode(), USER_TOKEN.encode()):
+        return "user"
+    return None
 
-    # Check Authorization: Bearer <token> header
-    for key, val in scope.get("headers", []):
-        if key == b"authorization":
-            auth_value = val.decode()
-            if auth_value.startswith("Bearer "):
-                token = auth_value[7:]
-                if token and hmac.compare_digest(token, AUTH_TOKEN):
-                    return True
-            break
 
-    # Check auth_token cookie
-    for key, val in scope.get("headers", []):
-        if key == b"cookie":
-            cookies = SimpleCookie()
-            cookies.load(val.decode())
-            if "auth_token" in cookies:
-                cookie_val = cookies["auth_token"].value
-                if cookie_val and hmac.compare_digest(cookie_val, AUTH_TOKEN):
-                    return True
-            break
+def _request_role(connection: HTTPConnection) -> str | None:
+    authorization = connection.headers.get("authorization")
+    if authorization is not None:
+        scheme, _, token = authorization.partition(" ")
+        return _token_role(token) if scheme.lower() == "bearer" else None
+    session = _sessions.get(connection.cookies.get("auth_token", ""))
+    if session and session.expires > time.monotonic():
+        connection.state.login_session = session
+        return session.role
+    return None
 
+
+def _revoke_session(session_id: str) -> None:
+    session = _sessions.pop(session_id, None)
+    if session:
+        session.revoked.set()
+
+
+async def _relay_until_disconnect(websocket: WebSocket, outgoing: asyncio.Task, incoming: asyncio.Task) -> None:
+    """Stop both directions on disconnect, cookie expiry, or logout from another tab."""
+    tasks = [outgoing, incoming]
+    session = getattr(websocket.state, "login_session", None)
+    timeout = None
+    if session is not None:
+        timeout = max(0, session.expires - time.monotonic())
+        tasks.append(asyncio.create_task(session.revoked.wait()))
+    try:
+        await asyncio.wait(tasks, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+def _user_allowed(scope: Scope) -> bool:
+    # Deny new management endpoints by default, including all CDP variants.
+    path = scope["path"]
+    if scope["type"] == "websocket":
+        return re.fullmatch(r"/api/profiles/[^/]+/vnc", path) is not None
+    if scope["method"] == "GET":
+        return path in {"/api/config", "/api/profiles"}
+    if scope["method"] == "POST":
+        return path == "/api/auth/logout" or re.fullmatch(r"/api/profiles/[^/]+/launch", path) is not None
     return False
 
 
 def _is_https(request: Request) -> bool:
     """Check if the original client connection was HTTPS (via reverse proxy header)."""
     proto = request.headers.get("x-forwarded-proto", "")
-    return "https" in proto
+    return request.url.scheme == "https" or proto.split(",")[0].strip() == "https"
 
 
 async def _check_websocket_origin(websocket: WebSocket) -> bool:
@@ -259,39 +297,29 @@ def _same_origin_request(request: Request) -> bool:
 
 
 class AuthMiddleware:
-    """Raw ASGI middleware for optional token auth.
-
-    Uses raw ASGI instead of BaseHTTPMiddleware because the latter
-    breaks WebSocket routes (wraps request body, preventing WS upgrade).
-    """
+    """Authenticate HTTP and WebSocket requests before either reaches a handler."""
 
     def __init__(self, app: ASGIApp):
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send):
-        # Pass through if auth disabled, or non-HTTP/WS scope (e.g. lifespan)
-        if not AUTH_TOKEN or scope["type"] not in ("http", "websocket"):
+        if scope["type"] not in ("http", "websocket") or not scope["path"].startswith("/api/"):
             await self.app(scope, receive, send)
             return
 
-        path = scope["path"]
-
-        # Skip auth for exempt endpoints and non-API paths (static frontend)
-        if path in _AUTH_EXEMPT or not path.startswith("/api/"):
+        role = _request_role(HTTPConnection(scope))
+        scope.setdefault("state", {})["role"] = role
+        if scope["path"] in _AUTH_EXEMPT or role == "admin" or (role == "user" and _user_allowed(scope)):
             await self.app(scope, receive, send)
             return
 
-        if _check_auth(scope):
-            await self.app(scope, receive, send)
-            return
-
-        # Reject — unauthenticated
+        status = 403 if role else 401
+        detail = "Forbidden" if role else "Unauthorized"
         if scope["type"] == "websocket":
-            # ASGI requires receiving websocket.connect before sending close
             await receive()
-            await send({"type": "websocket.close", "code": 4401, "reason": "Unauthorized"})
+            await send({"type": "websocket.close", "code": 4000 + status, "reason": detail})
         else:
-            response = JSONResponse({"detail": "Unauthorized"}, status_code=401)
+            response = JSONResponse({"detail": detail}, status_code=status)
             await response(scope, receive, send)
 
 
@@ -571,6 +599,9 @@ def _filter_rfb_client_messages(data: bytes) -> bytes:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if not ADMIN_TOKEN.strip() or not USER_TOKEN.strip() or ADMIN_TOKEN == USER_TOKEN:
+        raise RuntimeError("Configure two different, non-empty passwords in ADMIN_TOKEN and USER_TOKEN")
+    _sessions.clear()
     browser_mgr.vnc.validate_available()
     db.init_db()
     # Repair pass. A crash leaves bytes with no row, and the file-chooser view out of step
@@ -613,15 +644,10 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=_ALLOWED_HOSTS)
 
 
 @app.get("/api/auth/status")
-async def auth_status(request: starlette.requests.Request):
-    """Check if auth is enabled and if the current request is authenticated.
-
-    Exempt from auth middleware so the frontend can always call it.
-    """
-    authenticated = False
-    if AUTH_TOKEN:
-        authenticated = _check_auth(request.scope)
-    return {"auth_required": AUTH_TOKEN is not None, "authenticated": authenticated}
+async def auth_status(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    role = request.state.role
+    return {"auth_required": True, "authenticated": role is not None, "role": role}
 
 
 @app.get("/api/config", response_model=RuntimeConfigResponse)
@@ -632,24 +658,26 @@ async def runtime_config():
 
 @app.post("/api/auth/login")
 async def auth_login(body: LoginRequest, request: Request, response: Response):
-    if not AUTH_TOKEN:
-        return {"ok": True}
-    if not body.token or not hmac.compare_digest(body.token, AUTH_TOKEN):
-        raise HTTPException(status_code=401, detail="Invalid token")
-    is_https = _is_https(request)
+    role = _token_role(body.token)
+    if role is None:
+        raise HTTPException(status_code=401, detail="Invalid password")
+    now = time.monotonic()
+    for key, session in list(_sessions.items()):
+        if session.expires <= now:
+            _revoke_session(key)
+    _revoke_session(request.cookies.get("auth_token", ""))
+    session_id = secrets.token_urlsafe(32)
+    _sessions[session_id] = LoginSession(role, now + _SESSION_TTL)
     response.set_cookie(
-        key="auth_token",
-        value=AUTH_TOKEN,
-        httponly=True,
-        samesite="strict",
-        secure=is_https,
-        path="/",
+        key="auth_token", value=session_id, httponly=True, samesite="strict",
+        secure=_is_https(request), path="/", max_age=_SESSION_TTL,
     )
-    return {"ok": True}
+    return {"ok": True, "role": role}
 
 
 @app.post("/api/auth/logout")
 async def auth_logout(request: Request, response: Response):
+    _revoke_session(request.cookies.get("auth_token", ""))
     is_https = _is_https(request)
     response.delete_cookie(
         key="auth_token", path="/", secure=is_https, samesite="strict",
@@ -666,9 +694,16 @@ def _profile_response(profile: dict) -> ProfileResponse:
     return ProfileResponse(**payload)
 
 
-@app.get("/api/profiles", response_model=list[ProfileResponse])
-async def list_profiles():
-    return [_profile_response(profile) for profile in db.list_profiles()]
+@app.get("/api/profiles", response_model=list[ProfileResponse] | list[SharedProfile])
+async def list_profiles(request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    profiles = db.list_profiles()
+    if request.state.role == "user":
+        return [
+            SharedProfile(id=profile["id"], name=profile["name"], **browser_mgr.get_status(profile["id"]))
+            for profile in profiles
+        ]
+    return [_profile_response(profile) for profile in profiles]
 
 
 @app.post("/api/profiles/test-proxy", response_model=ProxyTestResponse)
@@ -1080,17 +1115,20 @@ async def delete_profile_file(profile_id: str, artifact_id: str):
 # ── Launch / Stop ─────────────────────────────────────────────────────────────
 
 
-@app.post("/api/profiles/{profile_id}/launch", response_model=LaunchResponse)
-async def launch_profile(profile_id: str):
+@app.post("/api/profiles/{profile_id}/launch", response_model=LaunchResponse | SharedLaunch)
+async def launch_profile(profile_id: str, request: Request):
     profile = db.get_profile(profile_id)
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found")
-    if profile_id in browser_mgr.running:
-        raise HTTPException(status_code=409, detail="Profile is already running")
+    participant = request.state.role == "user"
+    if participant and browser_mgr.runtime.viewer_mode != "vnc":
+        raise HTTPException(status_code=409, detail="共享浏览器需要 Linux Docker 环境")
 
     try:
-        running = await browser_mgr.launch(profile)
+        running = await browser_mgr.open_profile(profile)
     except CloakBrowserLicenseError as exc:
+        if participant:
+            raise HTTPException(status_code=402, detail="浏览器许可暂不可用，请联系管理员") from exc
         # Out of seats / bad key / expired / server unreachable — surface the real
         # reason instead of a flat "failed to launch". 402 for the seat case (with
         # an upgrade CTA), 403 for the other license problems.
@@ -1100,6 +1138,8 @@ async def launch_profile(profile_id: str):
     except ProfileBusyError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except ValueError as exc:
+        if participant:
+            raise HTTPException(status_code=400, detail="浏览器配置有误，请联系管理员") from exc
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
         logger.error(
@@ -1107,6 +1147,8 @@ async def launch_profile(profile_id: str):
         )
         raise HTTPException(status_code=500, detail="Failed to launch browser")
 
+    if participant:
+        return SharedLaunch(profile_id=profile_id)
     return LaunchResponse(
         profile_id=profile_id,
         status="running",
@@ -1505,6 +1547,7 @@ async def vnc_proxy(websocket: WebSocket, profile_id: str):
     import websockets
 
     vnc_url = f"ws://127.0.0.1:{running.ws_port}/websockify"
+    joined = False
 
     try:
         async with websockets.connect(
@@ -1516,6 +1559,8 @@ async def vnc_proxy(websocket: WebSocket, profile_id: str):
             ping_timeout=None,
             compression=None,  # KasmVNC can't handle permessage-deflate
         ) as vnc_ws:
+            running.viewer_count += 1
+            joined = True
             logger.info(
                 "VNC proxy: connected to KasmVNC for %s (subprotocol=%s)",
                 profile_id, vnc_ws.subprotocol,
@@ -1643,20 +1688,8 @@ async def vnc_proxy(websocket: WebSocket, profile_id: str):
             c2v = asyncio.create_task(client_to_vnc(), name="c2v")
             v2c = asyncio.create_task(vnc_to_client(), name="v2c")
 
-            done, pending = await asyncio.wait(
-                [c2v, v2c],
-                return_when=asyncio.FIRST_COMPLETED,
-            )
-            finished = [t.get_name() for t in done]
-            still_running = [t.get_name() for t in pending]
-
-            # Check if Xvnc is still alive
-            vnc_instance = browser_mgr.vnc._allocated.get(running.display)
-            xvnc_alive = vnc_instance and vnc_instance.process and vnc_instance.process.poll() is None
-            logger.info(
-                "VNC proxy: finished=%s pending=%s xvnc_alive=%s display=:%d for %s",
-                finished, still_running, xvnc_alive, running.display, profile_id,
-            )
+            await _relay_until_disconnect(websocket, c2v, v2c)
+            logger.info("VNC proxy: disconnected display=:%d for %s", running.display, profile_id)
 
             # Dump Xvnc log on disconnect
             import os
@@ -1668,12 +1701,11 @@ async def vnc_proxy(websocket: WebSocket, profile_id: str):
                     for line in log_content.strip().split("\n")[-20:]:
                         logger.info("Xvnc[:%d] %s", running.display, line)
 
-            for task in pending:
-                task.cancel()
-
     except Exception as exc:
         logger.error("VNC proxy connect error for %s: %s: %s", profile_id, type(exc).__name__, exc)
     finally:
+        if joined:
+            running.viewer_count -= 1
         try:
             await websocket.close()
         except Exception as exc:
@@ -1839,11 +1871,7 @@ async def _proxy_cdp_websocket(
 
             c2d = asyncio.create_task(client_to_cdp(), name="c2d")
             d2c = asyncio.create_task(cdp_to_client(), name="d2c")
-            done, pending = await asyncio.wait(
-                [c2d, d2c], return_when=asyncio.FIRST_COMPLETED
-            )
-            for task in pending:
-                task.cancel()
+            await _relay_until_disconnect(websocket, c2d, d2c)
             logger.info("%s: disconnected", label)
 
     except Exception as exc:
@@ -1911,7 +1939,7 @@ async def cdp_page_proxy(websocket: WebSocket, profile_id: str, path: str):
 def _spa_file(full_path: str) -> Path:
     """File to serve for an SPA path: a real file inside FRONTEND_DIR, else index.html.
 
-    The SPA route is public even with AUTH_TOKEN set (the login page lives in it), so
+    The SPA route is public (the login page lives in it), so
     the resolved path must stay inside FRONTEND_DIR: `..`, absolute paths and symlinks
     out of it would otherwise read any file the Manager can.
     """

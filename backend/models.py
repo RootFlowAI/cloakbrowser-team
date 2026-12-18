@@ -112,6 +112,21 @@ class ReorderRequest(BaseModel):
     ordered_ids: list[str]
 
 
+class SharedProfile(BaseModel):
+    """Fields a participant needs to choose and join a browser."""
+
+    id: str
+    name: str
+    status: Literal["running", "stopped"]
+    viewer_count: int
+    viewer_mode: ViewerMode
+
+
+class SharedLaunch(BaseModel):
+    profile_id: str
+    status: Literal["running"] = "running"
+
+
 class ProfileResponse(BaseModel):
     id: str
     name: str
@@ -149,6 +164,7 @@ class ProfileResponse(BaseModel):
     sort_order: int = 0
     tags: list[TagResponse] = Field(default_factory=list)
     status: str = "stopped"
+    viewer_count: int = 0
     runtime_mode: RuntimeMode = "docker"
     viewer_mode: ViewerMode = "vnc"
     vnc_ws_port: int | None = None

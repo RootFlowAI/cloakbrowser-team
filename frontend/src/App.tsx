@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Lock, PanelLeftClose, PanelLeft, Settings, Power } from "lucide-react";
 import { useProfiles } from "./hooks/useProfiles";
-import { api, ApiError, setOnUnauthorized, type ProfileCreateData, type SystemStatus, type UpdateInfo, type LaunchDenial, type RuntimeConfig } from "./lib/api";
+import { api, ApiError, setOnUnauthorized, type ProfileCreateData, type SystemStatus, type UpdateInfo, type LaunchDenial, type RuntimeConfig, type Role } from "./lib/api";
 import { ProfileList } from "./components/ProfileList";
 import { ProfileForm } from "./components/ProfileForm";
 import { ProfileViewer } from "./components/ProfileViewer";
@@ -12,9 +12,10 @@ import { SystemStatusBadge } from "./components/SystemStatusBadge";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { LaunchErrorBanner } from "./components/LaunchErrorBanner";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { SharedWorkspace } from "./components/SharedWorkspace";
 import { LoginPage } from "./components/LoginPage";
 
-type AuthState = "checking" | "required" | "ok" | "error";
+type AuthState = "checking" | "required" | Role | "error";
 type View = "empty" | "create" | "edit" | "view";
 
 const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = {
@@ -23,27 +24,30 @@ const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = {
 
 export default function App() {
   const [authState, setAuthState] = useState<AuthState>("checking");
-  const [authRequired, setAuthRequired] = useState(false);
+  const checkAuth = useCallback(async () => {
+    setAuthState("checking");
+    try {
+      const { role } = await api.authStatus();
+      setAuthState(role ?? "required");
+    } catch {
+      setAuthState("error");
+    }
+  }, []);
 
   useEffect(() => {
     setOnUnauthorized(() => setAuthState("required"));
-
-    api.authStatus()
-      .then(({ auth_required, authenticated }) => {
-        setAuthRequired(auth_required);
-        if (!auth_required || authenticated) {
-          setAuthState("ok");
-        } else {
-          setAuthState("required");
-        }
-      })
-      .catch((err) => {
-        console.warn("[auth] status check failed:", err);
-        setAuthState("error");
-      });
-
+    void checkAuth();
     return () => setOnUnauthorized(null);
-  }, []);
+  }, [checkAuth]);
+
+  const logout = async () => {
+    try {
+      await api.logout();
+      setAuthState("required");
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 401)) setAuthState("error");
+    }
+  };
 
   if (authState === "checking") {
     return (
@@ -59,15 +63,7 @@ export default function App() {
         <div className="text-center">
           <p className="text-red-400 text-sm mb-2">Unable to reach the server</p>
           <button
-            onClick={() => {
-              setAuthState("checking");
-              api.authStatus()
-                .then(({ auth_required, authenticated }) => {
-                  setAuthRequired(auth_required);
-                  setAuthState(!auth_required || authenticated ? "ok" : "required");
-                })
-                .catch(() => setAuthState("error"));
-            }}
+            onClick={checkAuth}
             className="text-xs text-gray-400 hover:text-gray-200 underline"
           >
             Retry
@@ -78,26 +74,15 @@ export default function App() {
   }
 
   if (authState === "required") {
-    return <LoginPage onSuccess={() => setAuthState("ok")} />;
+    return <LoginPage onSuccess={setAuthState} />;
   }
-
-  return (
-    <AppContent
-      authRequired={authRequired}
-      onLogout={async () => {
-        await api.logout();
-        setAuthState("required");
-      }}
-    />
-  );
+  if (authState === "user") {
+    return <SharedWorkspace onLogout={logout} />;
+  }
+  return <AppContent onLogout={logout} />;
 }
 
-interface AppContentProps {
-  authRequired: boolean;
-  onLogout: () => void;
-}
-
-function AppContent({ authRequired, onLogout }: AppContentProps) {
+function AppContent({ onLogout }: { onLogout: () => void }) {
   const { profiles, loading, error, create, update, remove, reorder, launch, stop, reset, duplicate } = useProfiles();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [view, setView] = useState<View>("empty");
@@ -316,6 +301,9 @@ function AppContent({ authRequired, onLogout }: AppContentProps) {
               <div className="flex items-center gap-2">
                 <StatusIndicator status={selected.status} size="md" />
                 <span className="text-sm font-medium">{selected.name}</span>
+                {selected.status === "running" && (
+                  <span className="text-xs text-gray-400">{selected.viewer_count} 个连接</span>
+                )}
               </div>
             )}
           </div>
@@ -343,15 +331,13 @@ function AppContent({ authRequired, onLogout }: AppContentProps) {
                 onStop={handleStop}
               />
             )}
-            {authRequired && (
-              <button
-                onClick={onLogout}
-                className="text-gray-500 hover:text-gray-300 p-1"
-                title="Log out"
-              >
-                <Lock className="h-3.5 w-3.5" />
-              </button>
-            )}
+            <button
+              onClick={onLogout}
+              className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-200 p-1"
+              title="退出登录"
+            >
+              管理员 <Lock className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
 

@@ -1,3 +1,25 @@
+# CloakBrowser Team
+
+基于 [CloakBrowser Manager](https://github.com/CloakHQ/CloakBrowser-Manager) 的双角色共享版。管理员创建、配置、停止和删除 Profile。普通用户能看到所有 Profile，点击名称即可启动或加入共享浏览器。运行中显示的是在线连接数，同一人打开两个标签页会计为两个连接。
+
+## 启动共享版
+
+1. 在项目根目录准备 `.env`。首次安装可复制 `.env.example`，分别填写 `ADMIN_TOKEN` 和 `USER_TOKEN`。两者必须非空且不同。只有管理员持有 `ADMIN_TOKEN`，团队成员共用 `USER_TOKEN`。
+2. 在 `.env` 中填写 `CLOAKBROWSER_LICENSE_KEY`，也可启动后由管理员在 **Settings** 中保存。启动真实浏览器需要 [CloakBrowser 许可](https://cloakbrowser.dev/free)。
+3. 在本项目根目录运行 `docker compose up -d --build`，使用本地源码构建 Linux 容器。打开 [管理页面](http://127.0.0.1:8080)，输入密码后系统自动识别角色。管理员点击 **New Profile** 创建环境。
+4. 其他电脑可通过 SSH 转发 `ssh -N -L 8080:127.0.0.1:8080 用户名@服务器地址`，然后访问同一地址。如通过内网反向代理访问，需支持 WebSocket，保留原始 Host，并将域名加入 `.env` 的 `ALLOWED_HOSTS`。
+
+## 共享操作
+
+- 用两个独立浏览器窗口或不同设备登录普通用户，点击同一个 Profile。两端共享标签页、登录状态、鼠标和键盘焦点，输入会互相影响。多人同时启动会合并为一次启动。
+- 点击「离开」、切换 Profile 或关闭本地页面只会断开该连接。最后一人离开后浏览器继续运行，管理员可在 Manager 中点击 **Stop**。直接在远程桌面内关闭最后一个浏览器窗口会影响所有人。
+- 普通用户的管理接口只提供列表、启动和 VNC 连接。配置、文件管理、CDP、剪贴板同步和系统设置由管理员使用。远程浏览器内的网站操作会改变共享账号状态。
+- 登录会话有效期为 24 小时。更新 `.env` 后运行 `docker compose up -d --force-recreate` 以应用新密码。重启会断开当前会话。Profile 和配置保存在宿主机 `~/.cloakbrowser-team` 中。
+- 共享画面依赖 Linux 容器中的 KasmVNC。macOS 和 Windows 原生模式可预览管理界面，浏览器运行在本机窗口。
+
+<details>
+<summary>上游 CloakBrowser Manager 原版文档（原版安装包、镜像及认证说明仅适用于上游版本）</summary>
+
 <p align="center">
 <img src="https://i.imgur.com/cqkp6fG.png" width="500" alt="CloakBrowser">
 </p>
@@ -389,3 +411,5 @@ Contributions are welcome. Please [open an issue](https://github.com/CloakHQ/Clo
 - **Website** — [cloakbrowser.dev](https://cloakbrowser.dev)
 - **Bug reports** — [GitHub Issues](https://github.com/CloakHQ/CloakBrowser-Manager/issues)
 - **Contact** — cloakhq@pm.me
+
+</details>

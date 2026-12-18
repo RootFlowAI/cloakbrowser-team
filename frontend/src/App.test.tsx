@@ -1,8 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { api } from "./lib/api";
-import { useProfiles } from "./hooks/useProfiles";
+import { useProfileList, useProfiles } from "./hooks/useProfiles";
 
 vi.mock("./lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./lib/api")>();
@@ -22,6 +22,7 @@ vi.mock("./lib/api", async (importOriginal) => {
 
 vi.mock("./hooks/useProfiles", () => ({
   useProfiles: vi.fn(),
+  useProfileList: vi.fn(),
 }));
 
 const mockApi = api as typeof api & {
@@ -34,7 +35,7 @@ const mockApi = api as typeof api & {
 const mockUseProfiles = useProfiles as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
-  mockApi.authStatus.mockResolvedValue({ auth_required: false, authenticated: false });
+  mockApi.authStatus.mockResolvedValue({ auth_required: true, authenticated: true, role: "admin" });
   mockApi.getConfig.mockResolvedValue({ sidebar_width: "20rem" });
   mockApi.getStatus.mockRejectedValue(new Error("not available in unit test"));
   mockApi.checkUpdate.mockRejectedValue(new Error("not available in unit test"));
@@ -56,6 +57,22 @@ beforeEach(() => {
 });
 
 describe("App", () => {
+  afterEach(cleanup);
+
+  it("shows only shared browsers to a signed-in user", async () => {
+    mockApi.authStatus.mockResolvedValue({ auth_required: true, authenticated: true, role: "user" });
+    vi.mocked(useProfileList).mockReturnValue({
+      profiles: [{ id: "a", name: "Shared", viewer_count: 2, status: "running", viewer_mode: "vnc" }],
+      loading: false, error: null, refresh: vi.fn(), setProfiles: vi.fn(), setError: vi.fn(),
+    });
+    render(<App />);
+    expect(await screen.findByText("Shared")).toBeTruthy();
+    expect(screen.getByText("普通用户")).toBeTruthy();
+    expect(screen.queryByText("New Profile")).toBeNull();
+    expect(screen.queryByTitle("Settings")).toBeNull();
+    expect(screen.queryByText("Stop")).toBeNull();
+  });
+
   it("applies the configured sidebar width", async () => {
     render(<App />);
 

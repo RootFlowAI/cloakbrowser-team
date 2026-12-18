@@ -256,6 +256,7 @@ class RunningProfile:
     # context_async on the returned context). Read on close to tell a seat/
     # license denial apart from a real crash or a user-initiated close.
     denial_path: str | None = None
+    viewer_count: int = 0
 
 
 class BrowserManager:
@@ -282,6 +283,7 @@ class BrowserManager:
         # the reason. get_status() returns this so the frontend can show it.
         self._last_errors: dict[str, dict[str, str]] = {}
         self._launching: set[str] = set()  # profile IDs currently being launched
+        self._opening: dict[str, asyncio.Task[RunningProfile]] = {}
         # Reservations held while a context is closing (stop(), a self-exit, a
         # failed launch's cleanup). Counted per reservation so one operation's
         # cleanup can never release another's; see _reserve_stopping().
@@ -348,6 +350,27 @@ class BrowserManager:
                 exc,
                 exc_info=True,
             )
+
+    async def open_profile(self, profile: dict[str, Any]) -> RunningProfile:
+        """Join a running browser or share a single startup across all callers."""
+        profile_id = profile["id"]
+        running = self.running.get(profile_id)
+        if running is not None:
+            return running
+
+        # No await between checking and publishing the task on the ASGI event loop.
+        task = self._opening.get(profile_id)
+        if task is None:
+            task = asyncio.create_task(self.launch(profile))
+            self._opening[profile_id] = task
+
+            def finished(done: asyncio.Task[RunningProfile]) -> None:
+                self._opening.pop(profile_id, None)
+                if not done.cancelled():
+                    done.exception()  # The last waiting HTTP client may have disconnected.
+
+            task.add_done_callback(finished)
+        return await asyncio.shield(task)
 
     async def launch(self, profile: dict[str, Any]) -> RunningProfile:
         """Launch a browser instance using the configured host runtime."""
@@ -789,6 +812,7 @@ class BrowserManager:
         at the very end, and stop() pops it before the context is closed."""
         return (
             profile_id in self.running
+            or profile_id in self._opening
             or profile_id in self._launching
             or profile_id in self._stopping
         )
@@ -829,6 +853,7 @@ class BrowserManager:
         state = "running" if running else "stopped"
         status = {
             "status": state,
+            "viewer_count": running.viewer_count if running else 0,
             "runtime_mode": self.runtime.runtime_mode,
             "viewer_mode": self.runtime.viewer_mode,
             "vnc_ws_port": running.ws_port if running else None,
@@ -847,6 +872,10 @@ class BrowserManager:
 
     async def cleanup_all(self):
         """Stop all running profiles. Called on shutdown."""
+        opening = list(self._opening.values())
+        for task in opening:
+            task.cancel()
+        await asyncio.gather(*opening, return_exceptions=True)
         async with self._lock:
             profile_ids = list(self.running.keys())
 
@@ -874,7 +903,7 @@ class BrowserManager:
         logger.info("Auto-launching %d profile(s)...", len(auto_profiles))
         for profile in auto_profiles:
             try:
-                await asyncio.wait_for(self.launch(profile), timeout=60)
+                await asyncio.wait_for(self.open_profile(profile), timeout=60)
                 logger.info("Auto-launched profile %s (%s)", profile["name"], profile["id"])
             except Exception as exc:
                 logger.error(

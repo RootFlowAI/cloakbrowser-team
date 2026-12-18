@@ -1,29 +1,48 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Profile, type ProfileCreateData } from "../lib/api";
 
-export function useProfiles() {
-  const [profiles, setProfiles] = useState<Profile[]>([]);
+export function useProfileList<T>(fetchList: () => Promise<T[]>) {
+  const [profiles, setProfiles] = useState<T[]>([]);
+  const generation = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    const requestId = ++generation.current;
     try {
-      const data = await api.listProfiles();
+      const data = await fetchList();
+      if (requestId !== generation.current) return;
       setProfiles(data);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to fetch profiles");
+      if (requestId === generation.current) {
+        setError(err instanceof Error ? err.message : "Failed to fetch profiles");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === generation.current) setLoading(false);
     }
-  }, []);
+  }, [fetchList]);
 
   useEffect(() => {
-    refresh();
-    // Poll for status changes every 3 seconds
-    const interval = setInterval(refresh, 3000);
-    return () => clearInterval(interval);
+    let timer: ReturnType<typeof setTimeout>;
+    let cancelled = false;
+    const poll = async () => {
+      await refresh();
+      if (!cancelled) timer = setTimeout(poll, 3000);
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+      generation.current++;
+      clearTimeout(timer);
+    };
   }, [refresh]);
+
+  return { profiles, loading, error, refresh, setProfiles, setError };
+}
+
+export function useProfiles() {
+  const { profiles, loading, error, refresh, setProfiles, setError } = useProfileList(api.listProfiles);
 
   const create = useCallback(
     async (data: ProfileCreateData): Promise<Profile | undefined> => {

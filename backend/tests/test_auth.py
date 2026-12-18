@@ -1,4 +1,4 @@
-"""Tests for optional authentication middleware and endpoints."""
+"""Tests for two-role authentication middleware and endpoints."""
 
 from __future__ import annotations
 
@@ -12,26 +12,11 @@ from starlette.testclient import TestClient
 
 
 @pytest.fixture()
-def client_no_auth(tmp_db, monkeypatch):
-    """TestClient with AUTH_TOKEN = None (auth disabled)."""
-    from backend import main
-
-    monkeypatch.setattr(main, "AUTH_TOKEN", None)
-    monkeypatch.setattr(main.browser_mgr.vnc, "validate_available", MagicMock())
-    monkeypatch.setattr(main.browser_mgr, "cleanup_stale", AsyncMock())
-    monkeypatch.setattr(main.browser_mgr, "cleanup_all", AsyncMock())
-    monkeypatch.setattr(main.browser_mgr.vnc, "cleanup_stale", AsyncMock())
-
-    with TestClient(main.app) as client:
-        yield client
-
-
-@pytest.fixture()
 def client_auth(tmp_db, monkeypatch):
-    """TestClient with AUTH_TOKEN = 'test-secret' (auth enabled)."""
     from backend import main
 
-    monkeypatch.setattr(main, "AUTH_TOKEN", "test-secret")
+    monkeypatch.setattr(main, "ADMIN_TOKEN", "test-secret")
+    monkeypatch.setattr(main, "USER_TOKEN", "test-user")
     monkeypatch.setattr(main.browser_mgr.vnc, "validate_available", MagicMock())
     monkeypatch.setattr(main.browser_mgr, "cleanup_stale", AsyncMock())
     monkeypatch.setattr(main.browser_mgr, "cleanup_all", AsyncMock())
@@ -41,29 +26,15 @@ def client_auth(tmp_db, monkeypatch):
         yield client
 
 
-# ── Group A: AUTH_TOKEN not set ──────────────────────────────────────────────
+@pytest.mark.parametrize("admin,user", [("", ""), (" ", "user"), ("admin", ""), ("same", "same")])
+def test_invalid_role_configuration_refuses_startup(tmp_db, monkeypatch, admin, user):
+    from backend import main
 
-
-def test_no_auth_profiles_accessible(client_no_auth: TestClient):
-    resp = client_no_auth.get("/api/profiles")
-    assert resp.status_code == 200
-
-
-def test_no_auth_status_shows_not_required(client_no_auth: TestClient):
-    resp = client_no_auth.get("/api/auth/status")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["auth_required"] is False
-    assert data["authenticated"] is False
-
-
-def test_no_auth_login_noop(client_no_auth: TestClient):
-    resp = client_no_auth.post("/api/auth/login", json={"token": "anything"})
-    assert resp.status_code == 200
-    assert resp.json()["ok"] is True
-
-
-# ── Group B: AUTH_TOKEN set ──────────────────────────────────────────────────
+    monkeypatch.setattr(main, "ADMIN_TOKEN", admin)
+    monkeypatch.setattr(main, "USER_TOKEN", user)
+    with pytest.raises(RuntimeError, match="ADMIN_TOKEN"):
+        with TestClient(main.app):
+            pass
 
 
 def test_auth_no_token_401(client_auth: TestClient):
@@ -86,7 +57,7 @@ def test_auth_correct_bearer_200(client_auth: TestClient):
 
 
 def test_auth_correct_cookie_200(client_auth: TestClient):
-    client_auth.cookies.set("auth_token", "test-secret")
+    client_auth.post("/api/auth/login", json={"token": "test-secret"})
     resp = client_auth.get("/api/profiles")
     assert resp.status_code == 200
 
@@ -100,7 +71,7 @@ def test_auth_status_unauthenticated(client_auth: TestClient):
 
 
 def test_auth_status_authenticated(client_auth: TestClient):
-    client_auth.cookies.set("auth_token", "test-secret")
+    client_auth.post("/api/auth/login", json={"token": "test-secret"})
     resp = client_auth.get("/api/auth/status")
     assert resp.status_code == 200
     data = resp.json()
@@ -112,12 +83,30 @@ def test_login_correct_sets_cookie(client_auth: TestClient):
     resp = client_auth.post("/api/auth/login", json={"token": "test-secret"})
     assert resp.status_code == 200
     assert resp.json()["ok"] is True
-    assert "auth_token" in resp.cookies
+    assert resp.json()["role"] == "admin"
+    assert resp.cookies["auth_token"] != "test-secret"
 
 
 def test_login_wrong_token_401(client_auth: TestClient):
     resp = client_auth.post("/api/auth/login", json={"token": "wrong"})
     assert resp.status_code == 401
+
+
+def test_shared_password_creates_independent_revocable_sessions(client_auth: TestClient):
+    first = client_auth.post("/api/auth/login", json={"token": "test-user"})
+    assert first.json()["role"] == "user"
+    first_id = first.cookies["auth_token"]
+    client_auth.cookies.clear()
+    second = client_auth.post("/api/auth/login", json={"token": "test-user"})
+    second_id = second.cookies["auth_token"]
+    assert first_id != second_id
+    assert client_auth.get("/api/auth/status").json()["role"] == "user"
+    assert client_auth.get("/api/settings").status_code == 403
+    assert client_auth.post("/api/auth/logout").status_code == 200
+    client_auth.cookies.set("auth_token", second_id)
+    assert client_auth.get("/api/profiles").status_code == 401
+    client_auth.cookies.set("auth_token", first_id)
+    assert client_auth.get("/api/profiles").status_code == 200
 
 
 def test_logout_clears_cookie(client_auth: TestClient):
@@ -204,7 +193,7 @@ def test_spa_file_blocks_symlink_out(spa_root):
 
 
 def test_spa_route_traversal_without_token(client_auth: TestClient, spa_root):
-    """With AUTH_TOKEN set, a tokenless traversal request must not get the file.
+    """A tokenless traversal request must not get the file.
 
     Encoded dots: the test client would normalize a literal `/../` away before sending.
     """
@@ -224,19 +213,19 @@ def test_spa_route_traversal_without_token(client_auth: TestClient, spa_root):
     ("localhost:8080", 200),
     ("127.0.0.1:8080", 200),
 ])
-def test_host_allowlist(client_no_auth: TestClient, host, expected):
-    resp = client_no_auth.get(
-        "/api/profiles", headers={"Host": host, "Origin": f"http://{host}"}
+def test_host_allowlist(client_auth: TestClient, host, expected):
+    resp = client_auth.get(
+        "/api/profiles", headers={"Authorization": "Bearer test-secret", "Host": host, "Origin": f"http://{host}"}
     )
     assert resp.status_code == expected
 
 
-def test_host_allowlist_blocks_rebound_shutdown(client_no_auth: TestClient, monkeypatch):
+def test_host_allowlist_blocks_rebound_shutdown(client_auth: TestClient, monkeypatch):
     from backend import main
 
     shutdown = MagicMock()
     monkeypatch.setattr(main.os, "kill", shutdown)
-    resp = client_no_auth.post(
+    resp = client_auth.post(
         "/api/shutdown", headers={"Host": "evil.test:8080", "Origin": "http://evil.test:8080"}
     )
     assert resp.status_code == 400

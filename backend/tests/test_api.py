@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, Request, Response
 from starlette.testclient import TestClient
 
 from backend import database as db
@@ -181,10 +181,10 @@ def test_launch_not_found(app_client: TestClient):
 def test_launch_already_running(app_client: TestClient):
     create = app_client.post("/api/profiles", json={"name": "Running"})
     pid = create.json()["id"]
-    # Inject into running dict
-    main.browser_mgr.running[pid] = MagicMock(spec=RunningProfile)
+    main.browser_mgr.running[pid] = RunningProfile(pid, MagicMock(), 5100, display=100, ws_port=6100)
     resp = app_client.post(f"/api/profiles/{pid}/launch")
-    assert resp.status_code == 409
+    assert resp.status_code == 200
+    assert resp.json()["vnc_ws_port"] == 6100
     # Cleanup
     main.browser_mgr.running.pop(pid, None)
 
@@ -1184,6 +1184,10 @@ async def test_duplicate_state_refuses_a_source_still_closing(tmp_db: Path, real
     assert (Path(clone.user_data_dir) / "Default" / "Cookies").read_text() == "session=abc"
 
 
+def _admin_request() -> Request:
+    return Request({"type": "http", "state": {"role": "admin"}})
+
+
 async def test_duplicate_state_clone_is_unlisted_until_the_copy_completes(
     tmp_db: Path, monkeypatch: pytest.MonkeyPatch
 ):
@@ -1194,11 +1198,11 @@ async def test_duplicate_state_clone_is_unlisted_until_the_copy_completes(
     assert await asyncio.to_thread(copy.started.wait, 2)
     try:
         # Mid-copy: the clone does not exist for anyone — not listed, not addressable
-        assert [p.id for p in await main.list_profiles()] == [src["id"]]
+        assert [p.id for p in await main.list_profiles(_admin_request(), Response())] == [src["id"]]
     finally:
         copy.release.set()
     clone = await task
-    assert [p.id for p in await main.list_profiles()] == [clone.id, src["id"]]
+    assert [p.id for p in await main.list_profiles(_admin_request(), Response())] == [clone.id, src["id"]]
     assert (Path(clone.user_data_dir) / "Default" / "Cookies").read_text() == "session=abc"
 
 
@@ -1214,7 +1218,7 @@ async def test_duplicate_state_holds_the_source_for_the_whole_copy(
     try:
         assert await _status_of(main.reset_profile(src["id"])) == 409
         assert await _status_of(main.delete_profile(src["id"])) == 409
-        assert await _status_of(main.launch_profile(src["id"])) == 409
+        assert await _status_of(main.launch_profile(src["id"], _admin_request())) == 409
         assert await _status_of(main.duplicate_profile(src["id"], _WITH_STATE)) == 409
         # ...while a config-only duplicate never touches the directory and is fine
         assert (await main.duplicate_profile(src["id"], None)).name == "Src (copy)"

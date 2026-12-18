@@ -41,7 +41,7 @@ export interface Transfer {
 }
 
 /** Files attached to one profile, shared by the toolbar panel and the drop target. */
-export function useProfileFiles(profileId: string) {
+export function useProfileFiles(profileId: string, enabled = true) {
   const [files, setFiles] = useState<ProfileFile[]>([]);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -138,8 +138,8 @@ export function useProfileFiles(profileId: string) {
   );
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    if (enabled) void refresh();
+  }, [enabled, refresh]);
 
   return {
     files, transfers, uploading, error, refresh,

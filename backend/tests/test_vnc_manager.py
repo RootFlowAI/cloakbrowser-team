@@ -141,6 +141,7 @@ def test_get_status_stopped():
     mgr = BrowserManager(DOCKER_RUNTIME)
     status = mgr.get_status("nonexistent")
     assert status == {
+        "viewer_count": 0,
         "status": "stopped",
         "runtime_mode": "docker",
         "viewer_mode": "vnc",
@@ -164,6 +165,7 @@ def test_get_status_running():
     )
     status = mgr.get_status("abc")
     assert status == {
+        "viewer_count": 0,
         "status": "running",
         "runtime_mode": "docker",
         "viewer_mode": "vnc",

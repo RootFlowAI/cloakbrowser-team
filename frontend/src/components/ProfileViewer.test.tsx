@@ -58,7 +58,7 @@ describe("ProfileViewer noVNC integration", () => {
     const [rfb, target, url, options] = created.mock.calls[0];
     expect(target).toBeInstanceOf(HTMLElement);
     expect(url).toBe(`ws://${window.location.host}/api/profiles/profile-1/vnc`);
-    expect(options).toEqual({ wsProtocols: ["binary"] });
+    expect(options).toEqual({ wsProtocols: ["binary"], shared: true });
     expect(rfb.scaleViewport).toBe(true);
     expect(rfb.resizeSession).toBe(false);
     expect(showDotCursor).toHaveBeenCalledWith(true);
@@ -68,7 +68,16 @@ describe("ProfileViewer noVNC integration", () => {
     renderViewer();
     await waitFor(() => expect(created).toHaveBeenCalledOnce());
     act(() => created.mock.calls[0][0].dispatchEvent(new Event("connect")));
-    expect(screen.getByText("Connected")).toBeTruthy();
+    expect(screen.getByText("已连接")).toBeTruthy();
+  });
+
+  it("keeps fullscreen and interactive VNC for participants without management controls", async () => {
+    render(<ProfileViewer profileId="a" profileName="Shared" onDisconnect={vi.fn()} />);
+    await waitFor(() => expect(created).toHaveBeenCalledOnce());
+    expect(created.mock.calls[0][3].shared).toBe(true);
+    expect(screen.getByTitle("全屏")).toBeTruthy();
+    expect(screen.queryByTitle("Enable clipboard sync")).toBeNull();
+    expect(screen.queryByTitle("Copy CDP endpoint URL")).toBeNull();
   });
 
   it("test_disconnects_on_unmount", async () => {
