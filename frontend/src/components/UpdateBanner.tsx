@@ -24,7 +24,7 @@ export function UpdateBanner({
     <div className="flex items-center justify-center gap-2 px-4 py-1.5 text-xs bg-cyan-500/10 border-b border-cyan-500/30 text-cyan-700">
       <ArrowUpCircle className="h-3.5 w-3.5 flex-shrink-0" />
       <span>
-        CloakBrowser Manager{" "}
+        CloakBrowser Team{" "}
         <span className="font-mono font-medium">{info.latest}</span> 版本可用。
       </span>
       <button

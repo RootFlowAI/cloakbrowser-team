@@ -1238,7 +1238,7 @@ async def get_system_status():
 # GitHub API allows 60 req/hr/IP, so the result is cached to fetch at most once
 # per TTL regardless of how many clients/reloads hit the endpoint.
 _GITHUB_LATEST_RELEASE_URL = (
-    "https://api.github.com/repos/CloakHQ/CloakBrowser-Manager/releases/latest"
+    "https://api.github.com/repos/RootFlowAI/cloakbrowser-team/releases/latest"
 )
 _UPDATE_CACHE_TTL_SECONDS = 6 * 60 * 60
 _update_cache: tuple[float, UpdateCheckResponse] | None = None

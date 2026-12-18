@@ -26,6 +26,8 @@ env:
 
 jobs:
   version:
+    # The signing credentials and Docker Hub namespace belong to the upstream project.
+    if: github.repository == 'CloakHQ/CloakBrowser-Manager'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}

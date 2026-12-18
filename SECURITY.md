@@ -1,50 +1,18 @@
-# Security Policy
+# 安全反馈
 
-## Supported Versions
+CloakBrowser Team 面向受信任的内部团队。管理员管理所有环境，普通用户可以启动和操控所有环境中的浏览器。加入同一个环境的人可以看到网页内容、使用已登录账号并改变网页状态。每种角色共用一个密码，在线连接数无法识别成员身份。
 
-We support only the latest CloakBrowser Manager release.
-Please confirm the issue on it before reporting. On an older version, the fix is to upgrade.
+## 报告问题
 
-| Version | Supported |
-| ------- | --------- |
-| Latest release (Docker image, Windows and macOS apps, this repository) | :white_check_mark: |
-| Older releases | :x: |
+请通过 [RootFlowAI](https://github.com/RootFlowAI) 维护者提供的私密渠道联系团队。如果找不到私密联系方式，可以在[项目 Issues](https://github.com/RootFlowAI/cloakbrowser-team/issues) 中仅请求一个私密反馈渠道。请将漏洞细节和复现材料保留在私密渠道中。
 
-## Reporting a Vulnerability
+报告中请注明测试的提交版本、部署方式、登录角色、影响范围和最小复现步骤。请用示例数据替换密码、许可证、代理凭据、Cookie 和真实账号信息。
 
-Please email **support@cloakbrowser.dev** with "Security" in the subject.
-Do not open a public GitHub issue for security problems.
+团队版的权限校验、登录会话和共享连接问题请向本仓库维护者反馈。涉及上游管理器或浏览器引擎的独立问题，请参考对应项目的安全政策。
 
-Please include:
-- What the issue is and what an attacker could do with it
-- The shortest code or steps that reproduce it
-- A proof of concept, if you have one
-- The Manager version you tested, and whether `AUTH_TOKEN` was set
+- [CloakBrowser Manager 安全政策](https://github.com/CloakHQ/CloakBrowser-Manager/security/policy)
+- [CloakBrowser 安全政策](https://github.com/CloakHQ/CloakBrowser/security/policy)
 
-We reply within 3 business days.
-We don't run a paid bug bounty program.
+## 部署与访问
 
-Please keep the issue private until a fix is released.
-Once it ships, we credit you in the README [Contributors](README.md#contributors) list under the name or handle you choose, or not at all if you prefer.
-
-When a confirmed issue puts users at risk in a normal setup, we also publish a GitHub Security Advisory and request a CVE, crediting you there too.
-Reports about intended behavior, or anything listed as out of scope below, don't get an advisory or a CVE.
-
-## How the Manager Is Meant to Run
-
-The Manager is an internal tool for one operator.
-Anyone who can reach it controls your browsers, so run it on localhost, or reach it through an SSH tunnel or VPN.
-Never expose it to the internet. `AUTH_TOKEN` is an extra layer, not a reason to make it public.
-
-## Scope
-
-In scope:
-- The Manager web UI and API
-- Getting past `AUTH_TOKEN` when it is set
-- Reading or writing files on the host outside the Manager's own data
-- The `cloakhq/cloakbrowser-manager` Docker image and the Windows and macOS apps
-
-Out of scope:
-- Anything a client that can reach a Manager without `AUTH_TOKEN` can already do through its normal features. Without a token, the Manager trusts everyone who can reach it, by design.
-- Attacks that need local access to the host, such as reading the process list, environment variables or files on disk.
-- Bugs in the CloakBrowser browser or wrappers. Report those under the [CloakBrowser security policy](https://github.com/CloakHQ/CloakBrowser/security/policy).
+默认端口仅绑定在宿主机回环地址。远程访问请使用 SSH 隧道、VPN 或受限的内网 HTTPS 代理。请保护好 `.env`、`~/.cloakbrowser-team` 和备份文件。成员离开团队时，更新成员密码并重建容器以使旧会话失效。具体操作见[部署指南](docs/deployment.md)。
