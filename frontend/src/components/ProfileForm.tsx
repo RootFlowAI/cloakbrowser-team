@@ -141,7 +141,7 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
       setProxyTest(await api.testProxy(form.proxy));
     } catch (err) {
       const message =
-        err instanceof ApiError ? err.message : "Proxy test failed";
+        err instanceof ApiError ? err.message : "代理测试失败";
       setProxyTest({ ok: false, error: message });
     } finally {
       setTestingProxy(false);
@@ -164,7 +164,7 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
 
   const handleDelete = async () => {
     if (!onDelete) return;
-    if (!confirm("Delete this profile? Browser data will be permanently removed.")) return;
+    if (!confirm("删除此环境将永久清除浏览器数据。确认删除？")) return;
     setDeleting(true);
     try {
       await onDelete();
@@ -177,8 +177,7 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
     if (!onReset) return;
     if (
       !confirm(
-        "Reset this profile? Cookies, history and site data will be wiped and a " +
-          "new fingerprint generated. Bookmarks, settings and default search are kept.",
+        "重置会清除 Cookie、浏览历史和网站数据，并生成新指纹。书签、设置和默认搜索引擎将保留。确认重置？",
       )
     )
       return;
@@ -217,10 +216,8 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
     setDuplicateMenuOpen(false);
     if (!onDuplicate) return;
     const message = includeBrowserState
-      ? "Duplicate this profile with its browser state? A new profile with the " +
-        "same settings, fingerprint, cookies and logged-in sessions is created."
-      : "Duplicate this profile? A new profile with the same settings and " +
-        "fingerprint is created. Browser state (cookies, history) is not copied.";
+      ? "确认复制环境配置、指纹、Cookie 和登录状态？"
+      : "确认仅复制环境配置和指纹？新环境将使用空白的浏览器数据。";
     if (!confirm(message)) return;
     setDuplicating(true);
     try {
@@ -274,11 +271,11 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
   };
 
   return (
-    <form onSubmit={handleSubmit} className="p-6 max-w-3xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-2">
-          <h2 className="text-lg font-semibold">
-            {isEdit ? "Edit Profile" : "New Profile"}
+    <form onSubmit={handleSubmit} className="profile-form p-7 max-sm:p-4 max-w-[850px] mx-auto">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 mb-4 py-3 bg-surface-0/90 backdrop-blur-lg">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-xl font-semibold mr-2 max-sm:w-full">
+            {isEdit ? "编辑环境" : "环境配置"}
           </h2>
           {isEdit && onDuplicate && (
             <div ref={duplicateMenuRef} className="relative flex items-stretch">
@@ -286,11 +283,11 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
                 type="button"
                 onClick={() => handleDuplicate(false)}
                 disabled={duplicating}
-                title="Duplicate settings and fingerprint only"
+                title="仅复制设置与指纹"
                 className="btn-secondary flex items-center gap-1.5 rounded-r-none"
               >
                 <Copy className="h-3.5 w-3.5" />
-                <span>{duplicating ? "Duplicating..." : "Duplicate"}</span>
+                <span>{duplicating ? "复制中…" : "复制"}</span>
               </button>
               <button
                 ref={duplicateTriggerRef}
@@ -299,7 +296,7 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
                 disabled={duplicating}
                 aria-haspopup="menu"
                 aria-expanded={duplicateMenuOpen}
-                aria-label="Duplicate options"
+                aria-label="复制选项"
                 className="btn-secondary flex items-center rounded-l-none border-l border-border px-2"
               >
                 <ChevronDown className="h-3.5 w-3.5" />
@@ -315,8 +312,8 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
                     onClick={() => handleDuplicate(false)}
                     className="w-full px-3 py-2 text-left hover:bg-surface-3"
                   >
-                    <div className="text-sm text-gray-200">Settings and fingerprint only</div>
-                    <div className="text-xs text-gray-500">Starts with empty browser state</div>
+                    <div className="text-sm text-slate-800">仅复制设置与指纹</div>
+                    <div className="text-xs text-slate-500">使用全新的浏览器数据</div>
                   </button>
                   <button
                     type="button"
@@ -325,11 +322,11 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
                     onClick={() => handleDuplicate(true)}
                     className="w-full px-3 py-2 text-left hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
                   >
-                    <div className="text-sm text-gray-200">With browser state</div>
-                    <div className="text-xs text-gray-500">
+                    <div className="text-sm text-slate-800">同时复制浏览器数据</div>
+                    <div className="text-xs text-slate-500">
                       {profile?.status === "stopped"
-                        ? "Cookies, logged-in sessions and history"
-                        : "Stop the profile first"}
+                        ? "包含 Cookie、登录状态和历史记录"
+                        : "请先停止当前浏览器"}
                     </div>
                   </button>
                 </div>
@@ -344,7 +341,7 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
               className="btn-secondary flex items-center gap-1.5"
             >
               {resetDone ? <Check className="h-3.5 w-3.5" /> : <RotateCcw className="h-3.5 w-3.5" />}
-              <span>{resetDone ? "Reset done" : resetting ? "Resetting..." : "Reset"}</span>
+              <span>{resetDone ? "已重置" : resetting ? "重置中…" : "重置"}</span>
             </button>
           )}
           {isEdit && onDelete && (
@@ -355,17 +352,17 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
               className="btn-danger flex items-center gap-1.5"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span>{deleting ? "Deleting..." : "Delete"}</span>
+              <span>{deleting ? "删除中…" : "删除"}</span>
             </button>
           )}
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={onCancel} className="btn-secondary">
-            Cancel
+            取消
           </button>
           <button type="submit" disabled={saving || saved} className="btn-primary flex items-center gap-1.5">
             {saved ? <Check className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
-            <span>{saved ? "Saved" : saving ? "Saving..." : isEdit ? "Save" : "Create"}</span>
+            <span>{saved ? "已保存" : saving ? "保存中…" : isEdit ? "保存" : "创建"}</span>
           </button>
         </div>
       </div>
@@ -374,7 +371,7 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
         {/* Last preview — the last frame captured before the browser stopped */}
         {isEdit && !previewError && (
           <section>
-            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Last preview</h3>
+            <h3 className="mb-5 text-[15px] font-semibold text-slate-900">上次预览</h3>
             <img
               src={`/api/profiles/${profile!.id}/screenshot?t=${previewBuster}`}
               onError={() => setPreviewError(true)}
@@ -386,33 +383,33 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
 
         {/* Basic */}
         <section>
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Basic</h3>
+          <h3 className="mb-5 text-[15px] font-semibold text-slate-900">基本信息</h3>
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="label">Profile Name</label>
+              <label className="label">环境名称</label>
               <input
                 className="input"
                 value={form.name}
                 onChange={(e) => set("name", e.target.value)}
-                placeholder="e.g. Amazon Seller #1"
+                placeholder="例如，运营共享环境"
                 required
               />
             </div>
             <div className="col-span-2">
-              <label className="label">Fingerprint Seed</label>
+              <label className="label">指纹种子</label>
               <div className="flex gap-2">
                 <input
                   className="input flex-1 no-spin"
                   type="number"
                   value={form.fingerprint_seed ?? ""}
                   onChange={(e) => set("fingerprint_seed", e.target.value ? Number(e.target.value) : null)}
-                  placeholder="Auto (random)"
+                  placeholder="自动生成"
                 />
                 <button
                   type="button"
                   onClick={randomizeSeed}
                   className="btn-secondary px-2.5"
-                  title="Randomize seed"
+                  title="随机生成指纹种子"
                 >
                   <svg className="h-5 w-5" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round">
                     {/* Right face - lightest */}
@@ -446,10 +443,10 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
 
         {/* Network */}
         <section>
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Network</h3>
+          <h3 className="mb-5 text-[15px] font-semibold text-slate-900">网络与地区</h3>
           <div className="space-y-3">
             <div>
-              <label className="label">Proxy</label>
+              <label className="label">代理地址</label>
               <div className="flex gap-2">
                 <input
                   className="input flex-1"
@@ -467,12 +464,12 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
                   disabled={!form.proxy || testingProxy}
                 >
                   {testingProxy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  Test
+                  测试
                 </button>
               </div>
               {proxyTest && !testingProxy && (
                 <p
-                  className={`text-xs mt-1 ${proxyTest.ok ? "text-emerald-400" : "text-red-400"}`}
+                  className={`text-xs mt-1 ${proxyTest.ok ? "text-emerald-700" : "text-red-600"}`}
                 >
                   {proxyTest.ok
                     ? `✓ ${proxyTest.ip}` +
@@ -480,13 +477,13 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
                         ? ` · ${[proxyTest.city, proxyTest.country].filter(Boolean).join(", ")}`
                         : "") +
                       (proxyTest.latency_ms != null ? ` · ${proxyTest.latency_ms}ms` : "")
-                    : proxyTest.error || "Proxy test failed"}
+                    : proxyTest.error || "代理测试失败"}
                 </p>
               )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="label">Timezone</label>
+                <label className="label">时区</label>
                 <input
                   className="input"
                   value={form.timezone ?? ""}
@@ -495,7 +492,7 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
                 />
               </div>
               <div>
-                <label className="label">Locale</label>
+                <label className="label">语言与地区</label>
                 <input
                   className="input"
                   value={form.locale ?? ""}
@@ -504,24 +501,24 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
                 />
               </div>
             </div>
-            <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+            <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={form.geoip ?? false}
                 onChange={(e) => set("geoip", e.target.checked)}
                 className="rounded border-border bg-surface-2"
               />
-              Auto-detect timezone/locale from the proxy exit, or host public IP without a proxy (GeoIP)
+              根据代理出口或本机公网 IP 自动匹配时区和语言（GeoIP）
             </label>
           </div>
         </section>
 
         {/* Hardware */}
         <section>
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Hardware</h3>
+          <h3 className="mb-5 text-[15px] font-semibold text-slate-900">设备与显示</h3>
           <div className="space-y-3">
             <div>
-              <label className="label">Screen Resolution</label>
+              <label className="label">屏幕分辨率</label>
               <select
                 className="input"
                 value={currentResolution}
@@ -536,13 +533,13 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
                 {Object.keys(RESOLUTION_PRESETS).map((name) => (
                   <option key={name} value={name}>{name}</option>
                 ))}
-                <option value="custom">Custom</option>
+                <option value="custom">自定义</option>
               </select>
             </div>
             {currentResolution === "custom" && (
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="label">Width</label>
+                  <label className="label">宽度</label>
                   <input
                     className="input"
                     type="number"
@@ -551,7 +548,7 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
                   />
                 </div>
                 <div>
-                  <label className="label">Height</label>
+                  <label className="label">高度</label>
                   <input
                     className="input"
                     type="number"
@@ -562,14 +559,14 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
               </div>
             )}
             <div>
-              <label className="label">GPU Family</label>
+              <label className="label">显卡系列</label>
               {hostOs === "macos" ? (
                 <select className="input" value="auto" disabled>
-                  <option value="auto">Apple Silicon (automatic)</option>
+                  <option value="auto">Apple Silicon（自动）</option>
                 </select>
               ) : hostOs === null ? (
                 <select className="input" value="auto" disabled>
-                  <option value="auto">Automatic (detecting runtime…)</option>
+                  <option value="auto">正在识别运行环境…</option>
                 </select>
               ) : (
                 <select
@@ -577,15 +574,15 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
                   value={form.gpu_family ?? "auto"}
                   onChange={(e) => set("gpu_family", e.target.value as "auto" | "nvidia" | "intel")}
                 >
-                  <option value="auto">Auto (from seed)</option>
+                  <option value="auto">根据种子自动选择</option>
                   <option value="nvidia">NVIDIA</option>
                   <option value="intel">Intel</option>
                 </select>
               )}
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 {hostOs === "macos"
-                  ? "The seed selects a coherent Apple Silicon model and matching hardware profile."
-                  : "The seed selects a coherent GPU model, CPU, memory, and screen profile within the family."}
+                  ? "根据种子自动匹配 Apple Silicon 型号和硬件配置。"
+                  : "根据种子匹配显卡型号、处理器、内存和屏幕配置。"}
               </p>
             </div>
           </div>
@@ -593,51 +590,51 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
 
         {/* Behavior */}
         <section>
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Behavior</h3>
+          <h3 className="mb-5 text-[15px] font-semibold text-slate-900">浏览器行为</h3>
           <div className="space-y-3">
-            <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+            <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={form.humanize ?? false}
                 onChange={(e) => set("humanize", e.target.checked)}
                 className="rounded border-border bg-surface-2"
               />
-              Human-like mouse, keyboard, and scroll behavior
+              模拟自然的鼠标、键盘和滚动操作
             </label>
             {form.humanize && (
               <div>
-                <label className="label">Human Preset</label>
+                <label className="label">操作速度</label>
                 <select
                   className="input"
                   value={form.human_preset}
                   onChange={(e) => set("human_preset", e.target.value)}
                 >
-                  <option value="default">Default (normal speed)</option>
-                  <option value="careful">Careful (slower, deliberate)</option>
+                  <option value="default">默认</option>
+                  <option value="careful">较慢</option>
                 </select>
               </div>
             )}
             {viewerMode === "vnc" && (
-              <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+              <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={form.clipboard_sync ?? true}
                   onChange={(e) => set("clipboard_sync", e.target.checked)}
                   className="rounded border-border bg-surface-2"
                 />
-                Enable clipboard sync by default in VNC viewer
+                默认开启远程剪贴板同步
               </label>
             )}
-            <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+            <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={form.auto_launch ?? false}
                 onChange={(e) => set("auto_launch", e.target.checked)}
                 className="rounded border-border bg-surface-2"
               />
-              Launch automatically when Manager starts
+              服务启动时自动打开此环境
             </label>
-            <label className="flex items-start gap-2 text-sm text-gray-300 cursor-pointer">
+            <label className="flex items-start gap-2 text-sm text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={form.capture_preview ?? true}
@@ -645,13 +642,13 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
                 className="rounded border-border bg-surface-2 mt-0.5"
               />
               <span>
-                Save a preview screenshot of the browser
-                <span className="block text-xs text-gray-500">
-                  Captures the page periodically while running, shown here after the profile stops.
+                保存浏览器预览
+                <span className="block text-xs text-slate-500">
+                  运行时定期截图，停止后在此处显示最后一次预览。
                 </span>
               </span>
             </label>
-            <label className="flex items-start gap-2 text-sm text-gray-300 cursor-pointer">
+            <label className="flex items-start gap-2 text-sm text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={form.restore_session ?? true}
@@ -659,9 +656,9 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
                 className="rounded border-border bg-surface-2 mt-0.5"
               />
               <span>
-                Restore previous tabs on launch
-                <span className="block text-xs text-gray-500">
-                  Reopens the tabs that were open when this profile was last stopped.
+                启动时恢复标签页
+                <span className="block text-xs text-slate-500">
+                  重新打开上次停止时的所有标签页。
                 </span>
               </span>
             </label>
@@ -670,17 +667,17 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
 
         {/* Compatibility */}
         <section>
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Compatibility</h3>
-          <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+          <h3 className="mb-5 text-[15px] font-semibold text-slate-900">兼容性</h3>
+          <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
             <input
               type="checkbox"
               checked={form.allow_3p_cookies ?? false}
               onChange={(e) => set("allow_3p_cookies", e.target.checked)}
               className="rounded border-border bg-surface-2"
             />
-            Allow third-party cookies for login, SSO, and challenge flows
+            允许第三方 Cookie 用于登录、单点登录和验证
           </label>
-          <label className="flex items-start gap-2 text-sm text-gray-300 cursor-pointer mt-3">
+          <label className="flex items-start gap-2 text-sm text-slate-700 cursor-pointer mt-3">
             <input
               type="checkbox"
               checked={form.transparent_proxy ?? false}
@@ -688,13 +685,13 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
               className="rounded border-border bg-surface-2 mt-0.5"
             />
             <span>
-              Transparent proxy connection
-              <span className="block text-xs text-gray-500">
-                Stronger proxy connection mode. Requires an http:// proxy with a username and password.
+              透明代理连接
+              <span className="block text-xs text-slate-500">
+                需要带有用户名和密码的 HTTP 代理。
               </span>
             </span>
           </label>
-          <label className="flex items-start gap-2 text-sm text-gray-300 cursor-pointer mt-3">
+          <label className="flex items-start gap-2 text-sm text-slate-700 cursor-pointer mt-3">
             <input
               type="checkbox"
               checked={form.portable_cookies ?? false}
@@ -702,14 +699,14 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
               className="rounded border-border bg-surface-2 mt-0.5"
             />
             <span>
-              Portable cookies
-              <span className="block text-xs text-gray-500">
-                Lets this profile move to another machine with its logins. Only cookies saved while this is on are portable, so turn it on before logging in.
+              可迁移的 Cookie
+              <span className="block text-xs text-slate-500">
+                仅在开启后保存的 Cookie 可随环境迁移到其他设备，请在登录前启用。
               </span>
             </span>
           </label>
           <div className="mt-3">
-            <label className="label">Default search engine</label>
+            <label className="label">默认搜索引擎</label>
             <select
               className="input"
               value={form.search_engine ?? "google"}
@@ -718,23 +715,23 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
               <option value="google">Google</option>
               <option value="bing">Bing</option>
               <option value="duckduckgo">DuckDuckGo</option>
-              <option value="none">None</option>
+              <option value="none">无</option>
             </select>
-            <p className="text-xs text-gray-500 mt-1">
-              The browser's default. An engine you pick in the browser's own settings takes priority.
+            <p className="text-xs text-slate-500 mt-1">
+              浏览器内部设置的搜索引擎优先。
             </p>
           </div>
         </section>
 
         {/* Tags */}
         <section>
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Tags</h3>
+          <h3 className="mb-5 text-[15px] font-semibold text-slate-900">标签</h3>
           {(form.tags ?? []).length > 0 && (
             <div className="flex flex-wrap gap-1.5 mb-3">
               {(form.tags ?? []).map((t) => (
                 <span
                   key={t.tag}
-                  className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-surface-3 text-gray-300"
+                  className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-surface-3 text-slate-700"
                   style={t.color ? { backgroundColor: `${t.color}20`, color: t.color } : undefined}
                 >
                   {t.tag}
@@ -749,8 +746,8 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
               ))}
             </div>
           )}
-          <div className="flex gap-2 items-center">
-            <div className="flex gap-1">
+          <div className="flex gap-2 items-center flex-wrap">
+            <div className="flex gap-1 max-sm:w-full max-sm:mb-1">
               {TAG_COLORS.map((c) => (
                 <button
                   key={c}
@@ -770,23 +767,23 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
               value={tagInput}
               onChange={(e) => setTagInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTag(); } }}
-              placeholder="Add tag..."
+              placeholder="输入标签名称"
             />
             <button type="button" onClick={addTag} className="btn-secondary text-xs">
-              Add
+              添加
             </button>
           </div>
         </section>
 
         {/* Extensions */}
         <section>
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Extensions</h3>
-          <p className="text-xs text-gray-500 mb-2">Add one unpacked Chrome extension directory per path.</p>
+          <h3 className="mb-5 text-[15px] font-semibold text-slate-900">扩展程序</h3>
+          <p className="text-xs text-slate-500 mb-2">每个路径对应一个已解压的 Chrome 扩展目录。</p>
           {(form.extension_paths ?? []).length > 0 && (
             <div className="space-y-1.5 mb-3">
               {(form.extension_paths ?? []).map((path, index) => (
                 <div key={`${path}-${index}`} className="flex items-center gap-2 rounded-md bg-surface-3 px-2 py-1.5">
-                  <code className="flex-1 truncate text-xs text-gray-300">{path}</code>
+                  <code className="flex-1 truncate text-xs text-slate-700">{path}</code>
                   <button type="button" onClick={() => removeExtensionPath(index)} className="hover:opacity-70">
                     <X className="h-3 w-3" />
                   </button>
@@ -802,24 +799,24 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addExtensionPath(); } }}
               placeholder="/data/extensions/ublock"
             />
-            <button type="button" onClick={addExtensionPath} className="btn-secondary text-xs">Add</button>
+            <button type="button" onClick={addExtensionPath} className="btn-secondary text-xs">添加</button>
           </div>
         </section>
 
         {/* Advanced */}
-        <details className="rounded-md border border-border bg-surface-1 p-3">
-          <summary className="cursor-pointer text-xs font-semibold text-gray-400 uppercase tracking-wider">
-            Advanced launch arguments
+        <details className="rounded-2xl">
+          <summary className="cursor-pointer font-semibold text-slate-900">
+            高级启动参数
           </summary>
-          <p className="text-xs text-gray-500 my-3">
-            Unrestricted Chromium flags. Advanced arguments can override Manager-controlled behavior.
+          <p className="text-xs text-slate-500 my-3">
+            这些 Chromium 参数可以覆盖环境中的其他设置。
           </p>
           {(form.launch_args ?? []).length > 0 && (
             <div className="flex flex-wrap gap-1.5 mb-3">
               {(form.launch_args ?? []).map((arg, index) => (
                 <span
                   key={`${arg}-${index}`}
-                  className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-surface-3 text-gray-300 font-mono"
+                  className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-surface-3 text-slate-700 font-mono"
                 >
                   {arg}
                   <button type="button" onClick={() => removeLaunchArg(index)} className="hover:opacity-70">
@@ -837,18 +834,18 @@ export function ProfileForm({ profile, hostOs, viewerMode, onSave, onDelete, onR
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addLaunchArg(); } }}
               placeholder="--disable-features=Foo"
             />
-            <button type="button" onClick={addLaunchArg} className="btn-secondary text-xs">Add</button>
+            <button type="button" onClick={addLaunchArg} className="btn-secondary text-xs">添加</button>
           </div>
         </details>
 
         {/* Notes */}
         <section>
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Notes</h3>
+          <h3 className="mb-5 text-[15px] font-semibold text-slate-900">备注</h3>
           <textarea
             className="input min-h-[80px] resize-y"
             value={form.notes ?? ""}
             onChange={(e) => set("notes", e.target.value || null)}
-            placeholder="Optional notes about this profile..."
+            placeholder="填写环境备注（选填）"
           />
         </section>
       </div>

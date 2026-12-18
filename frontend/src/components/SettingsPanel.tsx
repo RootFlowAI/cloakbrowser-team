@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { Loader2, Power, X } from "lucide-react";
 import { api, type ManagerSettings, type SystemStatus } from "../lib/api";
 
 interface SettingsPanelProps {
   onClose: () => void;
+  onQuit: () => void;
   onSaved: (status: SystemStatus) => void;
 }
 
@@ -12,7 +13,7 @@ interface SettingsPanelProps {
  * v1 exposes the license key + release channel; the field list is kept flat so
  * future settings drop in as new rows.
  */
-export function SettingsPanel({ onClose, onSaved }: SettingsPanelProps) {
+export function SettingsPanel({ onClose, onSaved, onQuit }: SettingsPanelProps) {
   const [current, setCurrent] = useState<ManagerSettings | null>(null);
   const [licenseKey, setLicenseKey] = useState("");
   const [channel, setChannel] = useState<"stable" | "preview">("stable");
@@ -27,9 +28,17 @@ export function SettingsPanel({ onClose, onSaved }: SettingsPanelProps) {
         setChannel(s.release_channel === "preview" ? "preview" : "stable");
       })
       .catch((err) =>
-        setError(err instanceof Error ? err.message : "Failed to load settings"),
+        setError(err instanceof Error ? err.message : "加载设置失败"),
       );
   }, []);
+
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !saving) onClose();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [onClose, saving]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -45,7 +54,7 @@ export function SettingsPanel({ onClose, onSaved }: SettingsPanelProps) {
       onSaved(status);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save settings");
+      setError(err instanceof Error ? err.message : "保存设置失败");
     } finally {
       setSaving(false);
     }
@@ -59,7 +68,7 @@ export function SettingsPanel({ onClose, onSaved }: SettingsPanelProps) {
       onSaved(status);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to clear key");
+      setError(err instanceof Error ? err.message : "移除密钥失败");
     } finally {
       setSaving(false);
     }
@@ -67,27 +76,28 @@ export function SettingsPanel({ onClose, onSaved }: SettingsPanelProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/30 backdrop-blur-[3px] p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-lg border border-border bg-surface-1 shadow-xl"
+        role="dialog" aria-label="系统设置" aria-modal="true"
+        className="w-full max-h-[92dvh] overflow-y-auto max-w-md rounded-2xl border border-border bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <h2 className="text-sm font-semibold">Settings</h2>
+        <div className="flex items-center justify-between border-b border-border px-6 py-5">
+          <h2 className="text-base font-semibold">系统设置</h2>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-300"
-            title="Close"
+            className="text-slate-500 hover:text-slate-700"
+            title="关闭"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-4 p-4">
+        <div className="space-y-5 p-6">
           <div>
-            <label className="label">CloakBrowser license key</label>
+            <label className="label">CloakBrowser 许可证</label>
             <input
               className="input font-mono"
               type="password"
@@ -97,26 +107,25 @@ export function SettingsPanel({ onClose, onSaved }: SettingsPanelProps) {
               onChange={(e) => setLicenseKey(e.target.value)}
               placeholder={
                 current?.license_key_set
-                  ? `Current: ${current.license_key_masked ?? "set"} — type to replace`
-                  : "cb_… (a free key works)"
+                  ? `当前 ${current.license_key_masked ?? "已设置"}，输入新密钥替换`
+                  : "请输入以 cb_ 开头的密钥"
               }
             />
-            <p className="mt-1 text-xs text-gray-500">
-              One key per Manager instance — every profile shares its seat pool.{" "}
+            <p className="mt-1 text-xs text-slate-500">
+              所有环境共享许可的并发额度。{" "}
               <a
                 href="https://cloakbrowser.dev/free"
                 target="_blank"
                 rel="noreferrer"
                 className="text-accent hover:underline"
               >
-                Get a free key
+                获取免费密钥
               </a>
-              .
             </p>
           </div>
 
           <div>
-            <label className="label">Release channel</label>
+            <label className="label">更新通道</label>
             <select
               className="input"
               value={channel}
@@ -124,29 +133,33 @@ export function SettingsPanel({ onClose, onSaved }: SettingsPanelProps) {
                 setChannel(e.target.value === "preview" ? "preview" : "stable")
               }
             >
-              <option value="stable">Stable</option>
-              <option value="preview">Preview (early access)</option>
+              <option value="stable">稳定版</option>
+              <option value="preview">预览版</option>
             </select>
           </div>
 
-          {error && <p className="text-xs text-red-400">{error}</p>}
+          <button type="button" onClick={onQuit} disabled={saving}
+            className="flex items-center gap-2 text-xs text-slate-500 hover:text-red-600">
+            <Power size={14} /> 关闭共享浏览器服务
+          </button>
+          {error && <p className="text-xs text-red-600">{error}</p>}
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-3">
+        <div className="flex items-center justify-between gap-2 border-t border-border px-6 py-5">
           {current?.license_key_set ? (
             <button
               onClick={handleClearKey}
               disabled={saving}
-              className="text-xs text-gray-500 hover:text-red-400 disabled:opacity-50"
+              className="text-xs text-slate-500 hover:text-red-600 disabled:opacity-50"
             >
-              Remove key
+              移除密钥
             </button>
           ) : (
             <span />
           )}
           <div className="flex items-center gap-2">
             <button onClick={onClose} disabled={saving} className="btn-secondary">
-              Cancel
+              取消
             </button>
             <button
               onClick={handleSave}
@@ -154,7 +167,7 @@ export function SettingsPanel({ onClose, onSaved }: SettingsPanelProps) {
               className="btn-primary flex items-center gap-1.5"
             >
               {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <span>{saving ? "Applying…" : "Save"}</span>
+              <span>{saving ? "应用中…" : "保存"}</span>
             </button>
           </div>
         </div>

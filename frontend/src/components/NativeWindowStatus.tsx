@@ -37,18 +37,18 @@ export function NativeWindowStatus({
           <img
             src={`/api/profiles/${profileId}/screenshot?t=${buster}`}
             onLoad={() => setLoaded(true)}
-            alt="Live browser preview"
+            alt="浏览器预览"
             className={`mb-6 w-full rounded-lg border border-border ${loaded ? "" : "hidden"}`}
           />
         )}
         <Monitor className="mx-auto mb-4 h-10 w-10 text-accent" />
-        <h2 className="text-lg font-medium text-gray-100">Opened in a native window</h2>
-        <p className="mt-2 text-sm text-gray-400">
-          {profileName} is running directly on this computer. Use its CloakBrowser window to browse.
+        <h2 className="text-lg font-medium text-slate-900">浏览器已在本机打开</h2>
+        <p className="mt-2 text-sm text-slate-600">
+          {profileName} 已在此设备运行，请切换到 CloakBrowser 窗口操作。
         </p>
-        <div className="mt-5 flex items-center justify-center gap-2 text-xs text-gray-500">
+        <div className="mt-5 flex items-center justify-center gap-2 text-xs text-slate-500">
           <ExternalLink className="h-3.5 w-3.5" />
-          <span>Automation remains available through Manager CDP</span>
+          <span>可通过 CDP 连接运行中的浏览器</span>
           <CdpEndpointButton cdpUrl={cdpUrl} />
         </div>
       </div>

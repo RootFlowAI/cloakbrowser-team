@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { Lock, PanelLeftClose, PanelLeft, Settings, Power } from "lucide-react";
+import { Settings, Power, Unplug } from "lucide-react";
 import { useProfiles } from "./hooks/useProfiles";
 import { api, ApiError, setOnUnauthorized, type ProfileCreateData, type SystemStatus, type UpdateInfo, type LaunchDenial, type RuntimeConfig, type Role } from "./lib/api";
 import { ProfileList } from "./components/ProfileList";
@@ -7,7 +7,7 @@ import { ProfileForm } from "./components/ProfileForm";
 import { ProfileViewer } from "./components/ProfileViewer";
 import { NativeWindowStatus } from "./components/NativeWindowStatus";
 import { LaunchButton } from "./components/LaunchButton";
-import { StatusIndicator } from "./components/StatusIndicator";
+import { ProfileHome, Workspace } from "./components/Workspace";
 import { SystemStatusBadge } from "./components/SystemStatusBadge";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { LaunchErrorBanner } from "./components/LaunchErrorBanner";
@@ -52,7 +52,7 @@ export default function App() {
   if (authState === "checking") {
     return (
       <div className="h-screen flex items-center justify-center">
-        <div className="text-gray-500 text-sm">Loading...</div>
+        <div className="text-slate-500 text-sm">正在加载…</div>
       </div>
     );
   }
@@ -61,12 +61,12 @@ export default function App() {
     return (
       <div className="h-screen flex items-center justify-center bg-surface-0">
         <div className="text-center">
-          <p className="text-red-400 text-sm mb-2">Unable to reach the server</p>
+          <p className="text-red-600 text-sm mb-2">暂时无法连接服务器</p>
           <button
             onClick={checkAuth}
-            className="text-xs text-gray-400 hover:text-gray-200 underline"
+            className="text-xs text-slate-600 hover:text-slate-800 underline"
           >
-            Retry
+            重试
           </button>
         </div>
       </div>
@@ -86,7 +86,6 @@ function AppContent({ onLogout }: { onLogout: () => void }) {
   const { profiles, loading, error, create, update, remove, reorder, launch, stop, reset, duplicate } = useProfiles();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [view, setView] = useState<View>("empty");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
@@ -96,7 +95,7 @@ function AppContent({ onLogout }: { onLogout: () => void }) {
   const [runtimeConfig, setRuntimeConfig] = useState<RuntimeConfig>(DEFAULT_RUNTIME_CONFIG);
 
   const handleQuit = useCallback(async () => {
-    if (!window.confirm("Quit CloakBrowser Manager? This stops the server and closes all running profiles.")) {
+    if (!window.confirm("关闭服务后，所有浏览器都会停止，所有成员将断开连接。确认关闭？")) {
       return;
     }
     setStopped(true);
@@ -237,7 +236,7 @@ function AppContent({ onLogout }: { onLogout: () => void }) {
   if (loading) {
     return (
       <div className="h-screen flex items-center justify-center">
-        <div className="text-gray-500 text-sm">Loading...</div>
+        <div className="text-slate-500 text-sm">正在加载…</div>
       </div>
     );
   }
@@ -245,20 +244,21 @@ function AppContent({ onLogout }: { onLogout: () => void }) {
   if (stopped) {
     return (
       <div className="h-screen flex flex-col items-center justify-center bg-surface-0 text-center px-6">
-        <Power className="h-10 w-10 text-gray-600 mb-4" />
-        <h1 className="text-lg font-medium mb-1">CloakBrowser Manager has stopped</h1>
-        <p className="text-sm text-gray-500">The server is no longer running. You can close this tab.</p>
-        <p className="text-xs text-gray-600 mt-4">Relaunch the app to start it again.</p>
+        <Power className="h-10 w-10 text-slate-400 mb-4" />
+        <h1 className="text-lg font-medium mb-1">共享浏览器服务已关闭</h1>
+        <p className="text-sm text-slate-500">现在可以关闭此标签页。</p>
+        <p className="text-xs text-slate-400 mt-4">重新启动应用即可恢复服务。</p>
       </div>
     );
   }
 
   return (
-    <div className="h-screen flex flex-col">
+    <div className="h-dvh flex flex-col">
       {settingsOpen && (
         <SettingsPanel
           onClose={() => setSettingsOpen(false)}
           onSaved={setSystemStatus}
+          onQuit={handleQuit}
         />
       )}
       {updateInfo?.update_available && !updateDismissed && (
@@ -267,182 +267,93 @@ function AppContent({ onLogout }: { onLogout: () => void }) {
       {launchError && (
         <LaunchErrorBanner error={launchError} onDismiss={() => setLaunchError(null)} />
       )}
-      <div className="flex-1 flex min-h-0">
-      {/* Sidebar */}
-      {sidebarOpen && (
-        <div
-          aria-label="Profile sidebar"
-          className="border-r border-border bg-surface-1 flex-shrink-0"
-          style={{ width: runtimeConfig.sidebar_width }}
-        >
+      <Workspace
+        admin
+        selectedId={selected?.id ?? view}
+        title={selected?.name ?? (view === "create" ? "新建环境" : "浏览器管理")}
+        sidebarWidth={runtimeConfig.sidebar_width}
+        sidebar={
           <ProfileList
-            profiles={profiles}
-            selectedId={selectedId}
-            onSelect={handleSelect}
-            onNew={handleNew}
-            onReorder={reorder}
+            profiles={profiles} selectedId={selectedId} onSelect={handleSelect}
+            onNew={handleNew} onReorder={reorder}
           />
-        </div>
-      )}
-
-      {/* Main panel */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top bar */}
-        <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-surface-1">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="text-gray-500 hover:text-gray-300 p-1"
-              title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
-            >
-              {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
-            </button>
-            {selected && (
-              <div className="flex items-center gap-2">
-                <StatusIndicator status={selected.status} size="md" />
-                <span className="text-sm font-medium">{selected.name}</span>
-                {selected.status === "running" && (
-                  <span className="text-xs text-gray-400">{selected.viewer_count} 个连接</span>
-                )}
-              </div>
+        }
+        toolbar={
+          <>
+            {selected?.status === "running" && (
+              <span className="text-xs text-slate-500 max-md:hidden">{selected.viewer_count} 个连接</span>
             )}
-          </div>
-          <div className="flex items-center gap-3">
-            <SystemStatusBadge status={systemStatus} />
-            <button
-              onClick={() => setSettingsOpen(true)}
-              className="text-gray-500 hover:text-gray-300 p-1"
-              title="Settings"
-            >
-              <Settings className="h-4 w-4" />
-            </button>
-            <button
-              onClick={handleQuit}
-              className="text-gray-500 hover:text-red-400 p-1"
-              title="Quit Manager (stops the server)"
-            >
-              <Power className="h-4 w-4" />
-            </button>
-            {selected && (
-              <LaunchButton
-                key={selected.id}
-                status={selected.status}
-                onLaunch={handleLaunch}
-                onStop={handleStop}
-              />
-            )}
-            <button
-              onClick={onLogout}
-              className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-200 p-1"
-              title="退出登录"
-            >
-              管理员 <Lock className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Error banner */}
-        {error && (
-          <div className="px-4 py-2 bg-red-600/15 border-b border-red-600/30 text-red-400 text-sm">
-            {error}
-          </div>
-        )}
-
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto overscroll-contain">
-          {view === "empty" &&
-            ((systemStatus?.license_tier ?? "none") === "none" ? (
-              <div className="flex items-center justify-center h-full px-6">
-                <div className="max-w-sm text-center">
-                  <p className="text-sm font-medium text-gray-200">No license key set</p>
-                  <p className="mt-1.5 text-sm text-gray-500">
-                    Profiles need a key to launch. A free key takes one email and
-                    runs the latest build.
-                  </p>
-                  <div className="mt-5 flex flex-col items-center gap-2">
-                    <button
-                      onClick={() => setSettingsOpen(true)}
-                      className="btn-primary w-56"
-                    >
-                      Enter a key in Settings
-                    </button>
-                    <a
-                      href="https://cloakbrowser.dev/free"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="btn-secondary w-56"
-                    >
-                      Get a free key
-                    </a>
-                    <a
-                      href="https://cloakbrowser.dev/#pricing"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs text-gray-500 hover:text-gray-300"
-                    >
-                      See Pro plans &rarr;
-                    </a>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-center justify-center h-full">
-                <div className="text-center">
-                  <p className="text-gray-500 text-sm">Select a profile or create a new one</p>
-                </div>
-              </div>
-            ))}
-
-          {view === "create" && (
-            <ProfileForm
-              profile={null}
-              hostOs={systemStatus?.host_os ?? null}
-              viewerMode={systemStatus?.viewer_mode ?? null}
-              onSave={handleCreate}
-              onCancel={() => setView("empty")}
-            />
-          )}
-
-          {view === "edit" && selected && (
-            <ProfileForm
-              profile={selected}
-              hostOs={systemStatus?.host_os ?? null}
-              viewerMode={systemStatus?.viewer_mode ?? null}
-              onSave={handleUpdate}
-              onDelete={handleDelete}
-              onReset={handleReset}
-              onDuplicate={handleDuplicate}
-              onCancel={() => {
+            {view === "view" && selected?.status === "running" && selected.viewer_mode === "vnc" && (
+              <button className="icon-btn" title="离开会话，保持浏览器运行" onClick={() => {
                 setSelectedId(null);
                 setView("empty");
-              }}
-            />
-          )}
+              }}><Unplug size={17} /></button>
+            )}
+            {selected && (
+              <LaunchButton key={selected.id} status={selected.status} onLaunch={handleLaunch} onStop={handleStop} />
+            )}
+            <div className="max-lg:hidden"><SystemStatusBadge status={systemStatus} /></div>
+            <button onClick={() => setSettingsOpen(true)} className="icon-btn" title="系统设置">
+              <Settings size={18} />
+            </button>
+          </>
+        }
+        onLogout={onLogout}
+      >
+        {error && <div role="alert" className="px-4 py-2 bg-red-50 text-red-700 text-sm">{error}</div>}
+        {view !== "create" && !selected && (
+          <ProfileHome profiles={profiles} onOpen={(profile) => handleSelect(profile.id)} onCreate={handleNew}
+            onConfigureLicense={systemStatus?.license_tier === "none" ? () => setSettingsOpen(true) : undefined} />
+        )}
 
-          {view === "view" && selected && selected.status === "running" && (
-            selected.viewer_mode === "vnc" ? (
-              <ProfileViewer
-                key={selected.id}
-                profileId={selected.id}
-                profileName={selected.name}
-                cdpUrl={selected.cdp_url}
-                clipboardSync={selected.clipboard_sync}
-                onClipboardSyncChange={handleClipboardSyncChange}
-                onDisconnect={handleVncDisconnect}
-              />
-            ) : (
-              <NativeWindowStatus
-                key={selected.id}
-                profileId={selected.id}
-                profileName={selected.name}
-                cdpUrl={selected.cdp_url}
-                capturePreview={selected.capture_preview}
-              />
-            )
-          )}
-        </div>
-      </div>
-      </div>
+        {view === "create" && (
+          <ProfileForm
+            profile={null}
+            hostOs={systemStatus?.host_os ?? null}
+            viewerMode={systemStatus?.viewer_mode ?? null}
+            onSave={handleCreate}
+            onCancel={() => setView("empty")}
+          />
+        )}
+
+        {selected && (view === "edit" || (view === "view" && selected.status === "stopped")) && (
+          <ProfileForm
+            profile={selected}
+            hostOs={systemStatus?.host_os ?? null}
+            viewerMode={systemStatus?.viewer_mode ?? null}
+            onSave={handleUpdate}
+            onDelete={handleDelete}
+            onReset={handleReset}
+            onDuplicate={handleDuplicate}
+            onCancel={() => {
+              setSelectedId(null);
+              setView("empty");
+            }}
+          />
+        )}
+
+        {view === "view" && selected && selected.status === "running" && (
+          selected.viewer_mode === "vnc" ? (
+            <ProfileViewer
+              key={selected.id}
+              profileId={selected.id}
+              profileName={selected.name}
+              cdpUrl={selected.cdp_url}
+              clipboardSync={selected.clipboard_sync}
+              onClipboardSyncChange={handleClipboardSyncChange}
+              onDisconnect={handleVncDisconnect}
+            />
+          ) : (
+            <NativeWindowStatus
+              key={selected.id}
+              profileId={selected.id}
+              profileName={selected.name}
+              cdpUrl={selected.cdp_url}
+              capturePreview={selected.capture_preview}
+            />
+          )
+        )}
+      </Workspace>
     </div>
   );
 }

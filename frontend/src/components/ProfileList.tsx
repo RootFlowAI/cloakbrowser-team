@@ -1,4 +1,4 @@
-import { Plus, Search, Monitor, Users } from "lucide-react";
+import { Plus, Search, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   DndContext,
@@ -74,7 +74,7 @@ function filterButtonClass(active: boolean): string {
     "focus:outline-none focus:ring-1 focus:ring-accent/50",
     active
       ? "border-accent bg-accent text-white"
-      : "border-border bg-surface-2 text-gray-400 hover:bg-surface-3 hover:text-gray-200",
+      : "border-border bg-surface-2 text-slate-600 hover:bg-surface-3 hover:text-slate-800",
   ].join(" ");
 }
 
@@ -84,24 +84,25 @@ function SortableProfileRow({ profile, selected, draggable, onSelect }: RowProps
 
   return (
     <button
+      data-open-profile
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       onClick={() => onSelect(profile.id)}
-      {...attributes}
+      {...(draggable ? attributes : {})}
       {...listeners}
-      className={`w-full text-left px-3 py-1 rounded-md mb-1 transition-colors ${
+      className={`w-full text-left px-3 py-3 rounded-xl mb-1 transition-colors ${
         draggable ? "cursor-grab active:cursor-grabbing" : ""
       } ${isDragging ? "opacity-50" : ""} ${
         selected
-          ? "bg-surface-3 border border-border-hover"
-          : "hover:bg-surface-2 border border-transparent"
+          ? "bg-blue-50 text-blue-700 border border-blue-100"
+          : "hover:bg-surface-3 border border-transparent"
       }`}
     >
       <div className="flex items-center gap-2">
         <StatusIndicator status={profile.status} />
         <span className="text-sm font-medium truncate">{profile.name}</span>
         {profile.status === "running" && (
-          <span className="ml-auto flex items-center gap-1 text-xs text-gray-400" title="在线连接">
+          <span className="ml-auto flex items-center gap-1 text-xs text-slate-600" title="在线连接">
             <Users className="size-3" /> {profile.viewer_count}
           </span>
         )}
@@ -111,7 +112,7 @@ function SortableProfileRow({ profile, selected, draggable, onSelect }: RowProps
           {profile.tags.map((t) => (
             <span
               key={t.tag}
-              className="shrink-0 max-w-24 truncate text-[10px] px-1.5 py-0.5 rounded-full bg-surface-4 text-gray-400"
+              className="shrink-0 max-w-24 truncate text-[10px] px-1.5 py-0.5 rounded-full bg-surface-4 text-slate-600"
               style={t.color ? { backgroundColor: `${t.color}20`, color: t.color } : undefined}
               title={t.tag}
             >
@@ -119,7 +120,7 @@ function SortableProfileRow({ profile, selected, draggable, onSelect }: RowProps
             </span>
           ))}
           {profile.notes && (
-            <span className="min-w-0 truncate text-xs text-gray-500" title={profile.notes}>
+            <span className="min-w-0 truncate text-xs text-slate-500" title={profile.notes}>
               {profile.notes}
             </span>
           )}
@@ -210,51 +211,43 @@ export function ProfileList({ profiles, selectedId, onSelect, onNew, onReorder }
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="p-4 border-b border-border">
-        <div className="flex items-center gap-2 mb-3">
-          <Monitor className="h-4 w-4 text-accent" />
-          <h1 className="text-sm font-semibold tracking-tight">CloakBrowser Manager</h1>
-        </div>
-        {runningCount > 0 && (
-          <div className="text-xs text-gray-500 mb-3">
-            {runningCount} running
-          </div>
-        )}
+      <div className="px-4 pt-1 pb-3 shrink-0 max-h-[42%] overflow-y-auto">
         {/* Search */}
         <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-500" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
           <input
             type="text"
-            placeholder="Search profiles..."
+            placeholder="搜索浏览器环境"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="input pl-8 py-1.5 text-xs"
+            aria-label="搜索浏览器环境"
+            className="input pl-9 py-1.5 text-sm"
           />
         </div>
         {profiles.length > 0 && (
           <div
             role="group"
-            aria-label="Profile tag filters"
+            aria-label="环境标签筛选"
             className="-mx-1 mt-3 flex flex-wrap gap-1 px-1 pb-1"
           >
             <button
               type="button"
-              aria-label={`All ${profiles.length}`}
+              aria-label={`全部 ${profiles.length}`}
               aria-pressed={filterMode === "all"}
               onClick={selectAll}
               className={filterButtonClass(filterMode === "all")}
             >
-              <span>All</span>
+              <span>全部</span>
               <span className="ml-1 opacity-70">{profiles.length}</span>
             </button>
             <button
               type="button"
-              aria-label={`Ungrouped ${ungroupedCount}`}
+              aria-label={`未分组 ${ungroupedCount}`}
               aria-pressed={filterMode === "ungrouped"}
               onClick={selectUngrouped}
               className={filterButtonClass(filterMode === "ungrouped")}
             >
-              <span>Ungrouped</span>
+              <span>未分组</span>
               <span className="ml-1 opacity-70">{ungroupedCount}</span>
             </button>
             {tagFilters.map((tag) => (
@@ -275,11 +268,14 @@ export function ProfileList({ profiles, selectedId, onSelect, onNew, onReorder }
         )}
       </div>
 
+      <div className="mx-5 flex items-center justify-between mt-3 mb-2 text-xs text-slate-500">
+        <span>浏览器环境</span><span>{runningCount} 个运行中</span>
+      </div>
       {/* Profile list */}
       <div className="flex-1 overflow-y-auto p-2">
         {filtered.length === 0 && (
-          <div className="text-center text-gray-500 text-xs py-8">
-            {profiles.length === 0 ? "No profiles yet" : "No matches"}
+          <div className="text-center text-slate-500 text-[13px] py-8">
+            {profiles.length === 0 ? "暂无浏览器环境" : "未找到匹配的环境"}
           </div>
         )}
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -299,9 +295,9 @@ export function ProfileList({ profiles, selectedId, onSelect, onNew, onReorder }
 
       {/* New profile button */}
       <div className="p-3 border-t border-border">
-        <button onClick={onNew} className="btn-secondary w-full flex items-center justify-center gap-1.5">
+        <button data-open-profile onClick={onNew} className="btn-primary w-full flex items-center py-2.5 justify-center gap-1.5">
           <Plus className="h-3.5 w-3.5" />
-          <span>New Profile</span>
+          <span>新建环境</span>
         </button>
       </div>
     </div>

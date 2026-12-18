@@ -16,8 +16,8 @@ describe("NativeWindowStatus", () => {
 
   it("shows that the profile runs in a native window", () => {
     render(<NativeWindowStatus profileName="Work" cdpUrl={null} />);
-    expect(screen.getByText("Opened in a native window")).toBeTruthy();
-    expect(screen.getByText(/Work is running directly/)).toBeTruthy();
+    expect(screen.getByText("浏览器已在本机打开")).toBeTruthy();
+    expect(screen.getByText(/Work 已在此设备运行/)).toBeTruthy();
   });
 
   it("copies the Manager CDP endpoint", async () => {
@@ -27,7 +27,7 @@ describe("NativeWindowStatus", () => {
         cdpUrl="/api/profiles/profile-1/cdp"
       />,
     );
-    fireEvent.click(screen.getByTitle("Copy CDP endpoint URL"));
+    fireEvent.click(screen.getByTitle("复制 CDP 地址"));
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(
         `${window.location.protocol}//${window.location.host}/api/profiles/profile-1/cdp`,
@@ -47,9 +47,9 @@ describe("NativeWindowStatus", () => {
         cdpUrl="/api/profiles/profile-1/cdp"
       />,
     );
-    fireEvent.click(screen.getByTitle("Copy CDP endpoint URL"));
+    fireEvent.click(screen.getByTitle("复制 CDP 地址"));
 
-    await waitFor(() => expect(screen.getByTitle("Copied!")).toBeTruthy());
+    await waitFor(() => expect(screen.getByTitle("已复制")).toBeTruthy());
     expect(execCommand).toHaveBeenCalledWith("copy");
     Reflect.deleteProperty(document, "execCommand");
   });

@@ -66,11 +66,11 @@ describe("App", () => {
       loading: false, error: null, refresh: vi.fn(), setProfiles: vi.fn(), setError: vi.fn(),
     });
     render(<App />);
-    expect(await screen.findByText("Shared")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Shared.*进入/ })).toBeTruthy();
     expect(screen.getByText("普通用户")).toBeTruthy();
-    expect(screen.queryByText("New Profile")).toBeNull();
-    expect(screen.queryByTitle("Settings")).toBeNull();
-    expect(screen.queryByText("Stop")).toBeNull();
+    expect(screen.queryByText("新建环境")).toBeNull();
+    expect(screen.queryByTitle("系统设置")).toBeNull();
+    expect(screen.queryByText("停止")).toBeNull();
   });
 
   it("applies the configured sidebar width", async () => {

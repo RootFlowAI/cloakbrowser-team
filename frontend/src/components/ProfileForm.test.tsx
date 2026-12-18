@@ -57,9 +57,9 @@ describe("ProfileForm duplicate split button", () => {
 
   it("Escape closes the menu and returns focus to the trigger", () => {
     renderForm("stopped");
-    const trigger = screen.getByLabelText("Duplicate options");
+    const trigger = screen.getByLabelText("复制选项");
     fireEvent.click(trigger);
-    const item = screen.getByRole("menuitem", { name: /Settings and fingerprint only/ });
+    const item = screen.getByRole("menuitem", { name: /仅复制设置与指纹/ });
     item.focus();
     expect(document.activeElement).toBe(item);
 
@@ -71,7 +71,7 @@ describe("ProfileForm duplicate split button", () => {
 
   it("closes on an outside click", () => {
     renderForm("stopped");
-    fireEvent.click(screen.getByLabelText("Duplicate options"));
+    fireEvent.click(screen.getByLabelText("复制选项"));
     expect(screen.getByRole("menu")).toBeTruthy();
     fireEvent.mouseDown(document.body);
     expect(screen.queryByRole("menu")).toBeNull();
@@ -79,24 +79,24 @@ describe("ProfileForm duplicate split button", () => {
 
   it("offers browser state only for a stopped profile", () => {
     renderForm("running");
-    fireEvent.click(screen.getByLabelText("Duplicate options"));
-    const item = screen.getByRole("menuitem", { name: /With browser state/ }) as HTMLButtonElement;
+    fireEvent.click(screen.getByLabelText("复制选项"));
+    const item = screen.getByRole("menuitem", { name: /同时复制浏览器数据/ }) as HTMLButtonElement;
     expect(item.disabled).toBe(true);
-    expect(screen.getByText("Stop the profile first")).toBeTruthy();
+    expect(screen.getByText("请先停止当前浏览器")).toBeTruthy();
   });
 
   it("the button itself is a config-only copy; the menu item asks for state", async () => {
     vi.stubGlobal("confirm", vi.fn(() => true));
     const onDuplicate = renderForm("stopped");
-    const trigger = screen.getByLabelText("Duplicate options") as HTMLButtonElement;
+    const trigger = screen.getByLabelText("复制选项") as HTMLButtonElement;
 
-    fireEvent.click(screen.getByTitle("Duplicate settings and fingerprint only"));
+    fireEvent.click(screen.getByTitle("仅复制设置与指纹"));
     expect(onDuplicate).toHaveBeenLastCalledWith(false);
     // Both halves are disabled while a duplicate is in flight
     await waitFor(() => expect(trigger.disabled).toBe(false));
 
     fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole("menuitem", { name: /With browser state/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /同时复制浏览器数据/ }));
     expect(onDuplicate).toHaveBeenLastCalledWith(true);
     expect(screen.queryByRole("menu")).toBeNull();
   });

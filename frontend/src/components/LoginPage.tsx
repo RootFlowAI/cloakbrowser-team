@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeOff, LockKeyhole, PanelsTopLeft } from "lucide-react";
+import { ArrowRight, ChevronDown, CircleHelp, Eye, EyeOff, Loader2, LockKeyhole } from "lucide-react";
+import { Brand, BrowserArt } from "./Brand";
 import { api, ApiError, type Role } from "../lib/api";
 
 interface LoginPageProps {
@@ -27,41 +28,49 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
   };
 
   return (
-    <main className="min-h-dvh grid place-items-center px-5 bg-[radial-gradient(ellipse_at_top,#1d2038,transparent_65%)]">
-      <section className="w-full max-w-[388px] rounded-2xl border border-white/10 bg-[#14151c] p-8 shadow-2xl">
-        <div className="flex items-center gap-2 text-sm font-semibold mb-9">
-          <PanelsTopLeft size={22} className="text-indigo-400" /> CloakBrowser Team
-        </div>
-        <h1 className="text-2xl font-semibold tracking-tight mb-7">登录共享浏览器</h1>
-        <form onSubmit={handleSubmit}>
-          <label htmlFor="password" className="block text-sm mb-2 text-gray-300">访问密码</label>
+    <main className="login-page">
+      <header><Brand /></header>
+      <div className="login-sky" aria-hidden="true"><BrowserArt /></div>
+      <section className="login-panel">
+        <h1>欢迎回来</h1>
+        <p className="mt-3 text-[15px] text-slate-500">输入访问密码，进入团队共享浏览器</p>
+        <form onSubmit={handleSubmit} className="mt-9">
+          <label htmlFor="password" className="mb-2.5 block text-sm font-semibold">访问密码</label>
           <div className="relative">
-            <LockKeyhole className="absolute left-3 top-3.5 size-4 text-gray-500" />
+            <LockKeyhole className="absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-slate-500" />
             <input
               id="password"
               type={visible ? "text" : "password"}
-              className="input h-11 pl-10 pr-11 bg-black/25 border-white/15"
+              className="input h-[52px] rounded-xl px-12 text-base"
               value={token}
+              aria-invalid={Boolean(error)}
+              placeholder="请输入访问密码"
               autoComplete="current-password"
-              onChange={(e) => setToken(e.target.value)}
-              autoFocus
+              onChange={(event) => {
+                setToken(event.target.value);
+                setError(null);
+              }}
               required
             />
-            <button
-              type="button"
-              aria-label={visible ? "隐藏密码" : "显示密码"}
-              className="absolute top-0 right-0 p-3.5 text-gray-400 hover:text-gray-100"
-              onClick={() => setVisible(!visible)}
-            >
-              {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+            <button type="button" aria-label={visible ? "隐藏密码" : "显示密码"}
+              className="absolute top-0 right-0 grid size-[52px] place-items-center text-slate-500 hover:text-accent"
+              onClick={() => setVisible(!visible)}>
+              {visible ? <EyeOff size={19} /> : <Eye size={19} />}
             </button>
           </div>
-          {error && <p role="alert" className="text-red-400 text-sm mt-3">{error}</p>}
-          <button type="submit" disabled={loading || !token}
-            className="btn-primary flex items-center justify-center gap-2 w-full mt-5 h-11 disabled:opacity-60">
-            {loading ? "正在登录…" : "登录"} <ArrowRight size={16} />
+          {error && <p role="alert" className="text-red-600 text-sm mt-3">{error}</p>}
+          <button type="submit" disabled={loading}
+            className="btn-primary flex items-center justify-center gap-2 w-full mt-5 h-[52px] rounded-xl text-base">
+            {loading ? <><Loader2 size={17} className="animate-spin" /> 正在登录…</> : <>登录 <ArrowRight size={18} /></>}
           </button>
         </form>
+        <details className="login-help group">
+          <summary className="inline-flex cursor-pointer items-center gap-1.5 hover:text-accent">
+            <CircleHelp size={15} /> 如何获取访问密码？
+            <ChevronDown size={14} className="transition-transform group-open:rotate-180" />
+          </summary>
+          <p>请向团队管理员获取访问密码。管理员可在部署目录的 .env 文件中查看两种角色的密码。</p>
+        </details>
       </section>
     </main>
   );

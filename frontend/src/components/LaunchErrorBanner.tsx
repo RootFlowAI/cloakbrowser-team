@@ -20,22 +20,22 @@ export function LaunchErrorBanner({
   };
 
   return (
-    <div className="flex items-center justify-center gap-2 px-4 py-1.5 text-xs bg-red-500/10 border-b border-red-500/30 text-red-300">
+    <div className="flex items-center justify-center gap-2 px-4 py-1.5 text-xs bg-red-500/10 border-b border-red-500/30 text-red-700">
       <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" />
       <span>{error.message}</span>
       {error.upgrade_url && (
         <button
           onClick={openUpgrade}
-          className="font-medium underline underline-offset-2 hover:text-red-200"
+          className="font-medium underline underline-offset-2 hover:text-red-800"
         >
-          Upgrade your plan
+          升级许可
         </button>
       )}
       <button
         onClick={onDismiss}
-        className="ml-1 p-0.5 text-red-400/70 hover:text-red-200"
-        title="Dismiss"
-        aria-label="Dismiss launch error"
+        className="ml-1 p-0.5 text-red-600/70 hover:text-red-800"
+        title="关闭"
+        aria-label="关闭启动提示"
       >
         <X className="h-3.5 w-3.5" />
       </button>

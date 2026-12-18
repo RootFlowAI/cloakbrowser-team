@@ -76,8 +76,8 @@ describe("ProfileViewer noVNC integration", () => {
     await waitFor(() => expect(created).toHaveBeenCalledOnce());
     expect(created.mock.calls[0][3].shared).toBe(true);
     expect(screen.getByTitle("全屏")).toBeTruthy();
-    expect(screen.queryByTitle("Enable clipboard sync")).toBeNull();
-    expect(screen.queryByTitle("Copy CDP endpoint URL")).toBeNull();
+    expect(screen.queryByTitle("开启剪贴板同步")).toBeNull();
+    expect(screen.queryByTitle("复制 CDP 地址")).toBeNull();
   });
 
   it("test_disconnects_on_unmount", async () => {

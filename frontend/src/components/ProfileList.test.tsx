@@ -69,13 +69,13 @@ describe("ProfileList", () => {
       profile({ id: "plain", name: "Plain Account" }),
     ]);
 
-    fireEvent.change(screen.getByPlaceholderText("Search profiles..."), {
+    fireEvent.change(screen.getByPlaceholderText("搜索浏览器环境"), {
       target: { value: "claude" },
     });
 
     expect(screen.queryByText("Tagged Account")).toBeNull();
     expect(screen.queryByText("Plain Account")).toBeNull();
-    expect(screen.queryByText("No matches")).not.toBeNull();
+    expect(screen.queryByText("未找到匹配的环境")).not.toBeNull();
   });
 
   it("defaults to All and toggles All and Ungrouped as mutually exclusive filters", () => {
@@ -93,24 +93,24 @@ describe("ProfileList", () => {
       }),
     ]);
 
-    expect(pressed(/^All\s+3$/)).toBe("true");
-    expect(pressed(/^Ungrouped\s+1$/)).toBe("false");
+    expect(pressed(/^全部\s+3$/)).toBe("true");
+    expect(pressed(/^未分组\s+1$/)).toBe("false");
     expect(screen.queryByText("Plain Account")).not.toBeNull();
     expect(screen.queryByText("Claude Account")).not.toBeNull();
     expect(screen.queryByText("Team Account")).not.toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Ungrouped\s+1$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^未分组\s+1$/ }));
 
-    expect(pressed(/^All\s+3$/)).toBe("false");
-    expect(pressed(/^Ungrouped\s+1$/)).toBe("true");
+    expect(pressed(/^全部\s+3$/)).toBe("false");
+    expect(pressed(/^未分组\s+1$/)).toBe("true");
     expect(screen.queryByText("Plain Account")).not.toBeNull();
     expect(screen.queryByText("Claude Account")).toBeNull();
     expect(screen.queryByText("Team Account")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /^All\s+3$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^全部\s+3$/ }));
 
-    expect(pressed(/^All\s+3$/)).toBe("true");
-    expect(pressed(/^Ungrouped\s+1$/)).toBe("false");
+    expect(pressed(/^全部\s+3$/)).toBe("true");
+    expect(pressed(/^未分组\s+1$/)).toBe("false");
     expect(screen.queryByText("Claude Account")).not.toBeNull();
     expect(screen.queryByText("Team Account")).not.toBeNull();
   });
@@ -155,7 +155,7 @@ describe("ProfileList", () => {
     fireEvent.click(screen.getByRole("button", { name: /^team\s+2$/ }));
     fireEvent.click(screen.getByRole("button", { name: /^claude\s+2$/ }));
 
-    expect(pressed(/^All\s+3$/)).toBe("true");
+    expect(pressed(/^全部\s+3$/)).toBe("true");
     expect(screen.queryByText("Claude Account")).not.toBeNull();
     expect(screen.queryByText("Team Account")).not.toBeNull();
   });
@@ -169,7 +169,7 @@ describe("ProfileList", () => {
       }),
     ]);
 
-    const filterGroup = screen.getByRole("group", { name: "Profile tag filters" });
+    const filterGroup = screen.getByRole("group", { name: "环境标签筛选" });
     expect(filterGroup.className).toContain("flex-wrap");
     expect(filterGroup.className).not.toContain("overflow-x-auto");
   });
@@ -182,7 +182,7 @@ describe("ProfileList", () => {
 
     expect(screen.queryByText("billing appeal sent")).not.toBeNull();
 
-    fireEvent.change(screen.getByPlaceholderText("Search profiles..."), {
+    fireEvent.change(screen.getByPlaceholderText("搜索浏览器环境"), {
       target: { value: "appeal" },
     });
 
@@ -227,5 +227,6 @@ describe("ProfileList", () => {
     fireEvent.click(screen.getByRole("button", { name: /^team\s+1$/ }));
 
     expect(row?.className).not.toContain("cursor-grab");
+    expect(row?.getAttribute("aria-disabled")).not.toBe("true");
   });
 });

@@ -224,10 +224,10 @@ export function ProfileFilesButton({
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Profile files, ${files.length} ${files.length === 1 ? "file" : "files"}`}
-        title="Files available to this profile"
+        aria-label={`环境文件，共 ${files.length} 个`}
+        title="查看环境文件"
         className={`relative rounded p-1 focus:outline-none focus:ring-2 focus:ring-accent/50 ${
-          open || files.length ? "text-accent" : "text-gray-500 hover:text-gray-300"
+          open || files.length ? "text-accent" : "text-slate-500 hover:text-slate-700"
         }`}
       >
         {uploading ? (
@@ -248,19 +248,19 @@ export function ProfileFilesButton({
       {open && (
         <div
           role="dialog"
-          aria-label="Profile files"
-          className="absolute right-0 top-full z-20 mt-1 w-80 rounded-md border border-border bg-surface-2 shadow-lg"
+          aria-label="环境文件"
+          className="absolute right-0 top-full z-20 mt-1 w-80 max-w-[calc(100vw-100px)] rounded-xl border border-border bg-surface-2 shadow-lg"
         >
           <div className="flex items-center justify-between border-b border-border px-3 py-2">
-            <span className="text-xs font-medium text-gray-200">Files for this profile</span>
+            <span className="text-xs font-medium text-slate-800">环境文件</span>
             <button
               type="button"
               onClick={() => {
                 setOpen(false);
                 triggerRef.current?.focus();
               }}
-              className="rounded p-1 text-gray-500 hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-accent/50"
-              aria-label="Close"
+              className="rounded p-1 text-slate-500 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-accent/50"
+              aria-label="关闭"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -268,12 +268,12 @@ export function ProfileFilesButton({
 
           {error && (
             <div className="flex items-start justify-between gap-2 border-b border-border bg-red-600/10 px-3 py-2">
-              <span className="text-xs text-red-400">{error}</span>
+              <span className="text-xs text-red-600">{error}</span>
               <button
                 type="button"
                 onClick={onClearError}
-                className="rounded p-1 text-red-400 focus:outline-none focus:ring-2 focus:ring-accent/50"
-                aria-label="Dismiss error"
+                className="rounded p-1 text-red-600 focus:outline-none focus:ring-2 focus:ring-accent/50"
+                aria-label="关闭错误提示"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -282,26 +282,26 @@ export function ProfileFilesButton({
 
           <div className="max-h-64 overflow-y-auto">
             {files.length === 0 ? (
-              <p className="px-3 py-4 text-xs text-gray-500">
-                No files yet. Upload one, drop it onto the screen, or download one in the browser.
+              <p className="px-3 py-4 text-xs text-slate-500">
+                暂无文件。可以上传、拖入文件或在远程浏览器中下载。
               </p>
             ) : (
               files.map((file) => (
                 <div key={file.id} className="flex items-center gap-2 px-3 py-2 hover:bg-surface-3">
                   {file.kind === "download" ? (
-                    <FileDown className="h-3.5 w-3.5 shrink-0 text-gray-500" aria-label="Downloaded by the browser" />
+                    <FileDown className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-label="浏览器下载" />
                   ) : (
-                    <FileUp className="h-3.5 w-3.5 shrink-0 text-gray-500" aria-label="Uploaded" />
+                    <FileUp className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-label="已上传" />
                   )}
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs text-gray-200" title={file.name}>
+                    <div className="truncate text-xs text-slate-800" title={file.name}>
                       {file.name}
                     </div>
-                    <div className="text-[11px] text-gray-500">
+                    <div className="text-[11px] text-slate-500">
                       {file.state === "pending" ? (
-                        <span className="text-accent">Downloading...</span>
+                        <span className="text-accent">下载中…</span>
                       ) : file.state === "failed" ? (
-                        <span className="text-red-400">Download failed</span>
+                        <span className="text-red-600">下载失败</span>
                       ) : (
                         formatSize(file.size)
                       )}
@@ -310,8 +310,8 @@ export function ProfileFilesButton({
                   {file.state === "ready" && (
                     <a
                       href={api.profileFileUrl(profileId, file.id)}
-                      className="rounded p-1 text-gray-500 hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-accent/50"
-                      title="Download to this computer"
+                      className="rounded p-1 text-slate-500 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-accent/50"
+                      title="下载到本机"
                     >
                       <Download className="h-3.5 w-3.5" />
                     </a>
@@ -319,9 +319,9 @@ export function ProfileFilesButton({
                   <button
                     type="button"
                     onClick={() => onRemove(file.id)}
-                    className="rounded p-1 text-gray-500 hover:text-red-400 focus:outline-none focus:ring-2 focus:ring-accent/50"
-                    title="Remove from the profile"
-                    aria-label={`Remove ${file.name}`}
+                    className="rounded p-1 text-slate-500 hover:text-red-600 focus:outline-none focus:ring-2 focus:ring-accent/50"
+                    title="从环境移除"
+                    aria-label={`移除 ${file.name}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -338,11 +338,11 @@ export function ProfileFilesButton({
               className="btn-secondary flex w-full items-center justify-center gap-1.5"
             >
               <FileUp className="h-3.5 w-3.5" />
-              <span>{uploading ? "Uploading..." : "Upload a file"}</span>
+              <span>{uploading ? "上传中…" : "上传文件"}</span>
             </button>
-            <p className="mt-2 text-[11px] leading-snug text-gray-500">
-              In the page's file dialog, pick{" "}
-              <span className="text-gray-400">Uploads — {profileName}</span> in the sidebar.
+            <p className="mt-2 text-[11px] leading-snug text-slate-500">
+              在文件选择器侧栏中打开{" "}
+              <span className="text-slate-600">Uploads — {profileName}</span>。
             </p>
           </div>
         </div>

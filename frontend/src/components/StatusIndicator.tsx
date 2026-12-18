@@ -4,18 +4,10 @@ interface StatusIndicatorProps {
 }
 
 export function StatusIndicator({ status, size = "sm" }: StatusIndicatorProps) {
-  const sizeClass = size === "sm" ? "h-2 w-2" : "h-2.5 w-2.5";
-  const isRunning = status === "running";
-  const color = isRunning ? "bg-emerald-400" : "bg-gray-500";
-
+  const running = status === "running";
+  const color = running ? "bg-emerald-500 ring-emerald-100" : "bg-slate-300 ring-slate-100";
   return (
-    <span className="relative inline-flex" title={status}>
-      {isRunning && (
-        <span
-          className={`absolute inline-flex ${sizeClass} rounded-full ${color} opacity-75 animate-ping`}
-        />
-      )}
-      <span className={`relative inline-flex ${sizeClass} rounded-full ${color}`} />
-    </span>
+    <span title={running ? "运行中" : "未启动"}
+      className={`inline-block rounded-full shrink-0 ring-[3px] ${size === "md" ? "size-2.5" : "size-2"} ${color}`} />
   );
 }
